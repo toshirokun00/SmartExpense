@@ -41,6 +41,7 @@ import com.smartexpense.designsystems.LivelyIconBadge
 import com.smartexpense.designsystems.LivelyIndigo
 import com.smartexpense.designsystems.LivelySectionCard
 import com.smartexpense.designsystems.LivelyViolet
+import com.smartexpense.designsystems.livelyTextColor
 import com.smartexpense.designsystems.ModernEmptyState
 import com.smartexpense.designsystems.ModernHeader
 import com.smartexpense.domain.model.BillPayment
@@ -243,7 +244,7 @@ private fun MonthHeader(month: BillPaymentMonth) {
             month.label,
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.Medium,
-            color = LivelyIndigo
+            color = livelyTextColor(LivelyIndigo)
         )
         Spacer(Modifier.weight(1f))
         Text(

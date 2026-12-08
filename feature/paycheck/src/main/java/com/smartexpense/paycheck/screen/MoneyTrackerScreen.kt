@@ -45,6 +45,7 @@ import com.smartexpense.designsystems.LivelySectionCard
 import com.smartexpense.designsystems.LivelyViolet
 import com.smartexpense.designsystems.ModernEmptyState
 import com.smartexpense.designsystems.ModernHeader
+import com.smartexpense.designsystems.livelyTextColor
 import com.smartexpense.domain.model.PaycheckEnvelope
 import com.smartexpense.paycheck.state.MoneyTrackerUiState
 import com.smartexpense.paycheck.viewmodel.MoneyTrackerViewModel
@@ -195,7 +196,7 @@ private fun SummaryStat(
             text = value.toPesoAmount(),
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.Medium,
-            color = color,
+            color = livelyTextColor(color),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
@@ -304,7 +305,7 @@ private fun EnvelopeCard(
                         text = envelope.remaining.toPesoAmount(),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Medium,
-                        color = accent,
+                        color = livelyTextColor(accent),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -356,18 +357,19 @@ private fun DeductionStat(
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
+            val iconColor = livelyTextColor(color)
             Icon(
                 imageVector = Icons.Default.ReceiptLong,
                 contentDescription = null,
                 modifier = Modifier.height(12.dp),
-                tint = color
+                tint = iconColor
             )
             Spacer(Modifier.width(2.dp))
             Text(
                 text = "−${value.toPesoAmount()}",
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Medium,
-                color = color,
+                color = iconColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )

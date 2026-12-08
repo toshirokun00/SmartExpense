@@ -8,8 +8,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -36,6 +34,7 @@ import com.smartexpense.core.common.toPesoAmount
 import com.smartexpense.designsystems.LivelyBlue
 import com.smartexpense.designsystems.LivelyChoicePill
 import com.smartexpense.designsystems.LivelyCyan
+import com.smartexpense.designsystems.LivelyDialog
 import com.smartexpense.designsystems.LivelyGradientButton
 import com.smartexpense.designsystems.LivelyGreen
 import com.smartexpense.designsystems.LivelyIconBadge
@@ -46,11 +45,12 @@ import com.smartexpense.designsystems.LivelyViolet
 import com.smartexpense.designsystems.ModernEmptyState
 import com.smartexpense.designsystems.ModernHeader
 import com.smartexpense.designsystems.ModernSectionHeader
+import com.smartexpense.designsystems.livelyTextColor
 import com.smartexpense.domain.model.Category
 import com.smartexpense.domain.model.Expense
 import com.smartexpense.domain.model.ExpenseSyncStatus
 import com.smartexpense.domain.model.SortOrder
-import com.smartexpense.feature.expenses.ui.DateRangeCalendarDialog
+import com.smartexpense.designsystems.DateRangeCalendarDialog
 import com.smartexpense.feature.expenses.effect.TransactionEffect
 import com.smartexpense.feature.expenses.intent.TransactionIntent
 import com.smartexpense.feature.expenses.state.TransactionUiState
@@ -137,13 +137,13 @@ fun TransactionScreen(
                             imageVector = Icons.Default.FilterList,
                             contentDescription = null,
                             modifier = Modifier.size(14.dp),
-                            tint = LivelyIndigo
+                            tint = livelyTextColor(LivelyIndigo)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = "Active filters",
                             style = MaterialTheme.typography.labelSmall,
-                            color = LivelyIndigo,
+                            color = livelyTextColor(LivelyIndigo),
                             fontWeight = FontWeight.Medium
                         )
                     }
@@ -151,7 +151,7 @@ fun TransactionScreen(
                 TextButton(
                     onClick = { viewModel.onIntent(TransactionIntent.ClearFilters) },
                     colors = ButtonDefaults.textButtonColors(
-                        contentColor = LivelyRose
+                        contentColor = livelyTextColor(LivelyRose)
                     )
                 ) {
                     Text("Clear", fontSize = 12.sp, fontWeight = FontWeight.Medium)
@@ -255,12 +255,14 @@ fun TransactionScreen(
 
     // Filter Dialog
     if (showFilterDialog) {
-        AlertDialog(
-            onDismissRequest = { showFilterDialog = false },
-            title = {
-                Text("Filter Transactions", fontWeight = FontWeight.Medium, color = LivelyIndigo)
-            },
-            text = {
+        LivelyDialog(
+            title = "Filter Transactions",
+            subtitle = "Narrow down the list by category, dates and more.",
+            icon = Icons.Default.FilterList,
+            accent = LivelyIndigo,
+            accentEnd = LivelyViolet,
+            onDismiss = { showFilterDialog = false },
+            content = {
                 FilterDialogContent(
                     uiState = uiState,
                     categories = uiState.categories,
@@ -269,33 +271,37 @@ fun TransactionScreen(
                     sortOrderOptions = sortOrderOptions
                 )
             },
-            confirmButton = {
-                Button(
+            actions = {
+                LivelyGradientButton(
+                    text = "Apply Filters",
+                    accent = LivelyIndigo,
+                    accentEnd = LivelyViolet,
+                    icon = Icons.Default.FilterList,
                     onClick = {
                         viewModel.onIntent(TransactionIntent.ApplyFilters)
                         showFilterDialog = false
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = LivelyIndigo,
-                        contentColor = Color.White
-                    ),
-                    shape = RoundedCornerShape(percent = 50)
-                ) {
-                    Text("Apply", fontWeight = FontWeight.Medium)
-                }
-            },
-            dismissButton = {
-                TextButton(
+                    }
+                )
+
+                OutlinedButton(
                     onClick = {
                         viewModel.onIntent(TransactionIntent.CancelFilters)
                         showFilterDialog = false
                     },
-                    colors = ButtonDefaults.textButtonColors(contentColor = LivelyRose)
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(percent = 50),
+                    border = BorderStroke(
+                        1.dp,
+                        MaterialTheme.colorScheme.outlineVariant
+                    )
                 ) {
-                    Text("Cancel", fontWeight = FontWeight.Medium)
+                    Text(
+                        text = "Cancel",
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier.padding(vertical = 4.dp)
+                    )
                 }
-            },
-            shape = RoundedCornerShape(24.dp)
+            }
         )
     }
 
@@ -372,7 +378,7 @@ private fun TransactionCard(
                     Text(
                         text = "Sync failed",
                         style = MaterialTheme.typography.labelSmall,
-                        color = LivelyRose,
+                        color = livelyTextColor(LivelyRose),
                         fontWeight = FontWeight.Medium
                     )
                 }
@@ -389,7 +395,7 @@ private fun TransactionCard(
                         onClick = { onRetrySync(expense.id) },
                         contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
                     ) {
-                        Text("Retry", fontSize = 10.sp, color = LivelyRose)
+                        Text("Retry", fontSize = 10.sp, color = livelyTextColor(LivelyRose))
                     }
                 }
             }
@@ -406,9 +412,7 @@ private fun FilterDialogContent(
     sortOrderOptions: List<Pair<SortOrder, String>>
 ) {
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState()),
+        modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         // Category filter
@@ -471,7 +475,7 @@ private fun FilterDialogContent(
                 onClick = onShowDateRangePicker,
                 shape = RoundedCornerShape(percent = 50),
                 color = LivelyIndigo.copy(alpha = 0.12f),
-                contentColor = LivelyIndigo
+                contentColor = livelyTextColor(LivelyIndigo)
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),

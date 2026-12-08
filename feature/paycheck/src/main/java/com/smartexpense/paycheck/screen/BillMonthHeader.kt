@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.smartexpense.core.common.toPesoAmount
 import com.smartexpense.designsystems.LivelyIndigo
+import com.smartexpense.designsystems.livelyTextColor
 
 /**
  * Month header above a group of bill rows, e.g. "Bills for November 2026",
@@ -52,7 +53,7 @@ internal fun BillMonthHeader(
                 MaterialTheme.typography.titleSmall
             },
             fontWeight = FontWeight.Medium,
-            color = LivelyIndigo,
+            color = livelyTextColor(LivelyIndigo),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false)

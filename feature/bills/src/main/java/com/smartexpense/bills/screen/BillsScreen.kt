@@ -47,6 +47,7 @@ import com.smartexpense.designsystems.ModernEmptyState
 import com.smartexpense.designsystems.ModernHeader
 import com.smartexpense.designsystems.ModernHeaderActionPill
 import com.smartexpense.designsystems.MoneyAmountField
+import com.smartexpense.designsystems.livelyTextColor
 import com.smartexpense.domain.model.Bill
 import com.smartexpense.domain.model.BillAmountType
 import com.smartexpense.domain.model.BillStatus
@@ -166,7 +167,7 @@ private fun BillMonthHeader(
             title,
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.Medium,
-            color = Color.Black,
+            color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
@@ -274,7 +275,7 @@ private fun BillCard(
                     Text(
                         bill.paidAtMillis?.toDateString() ?: "Paid",
                         style = MaterialTheme.typography.labelSmall,
-                        color = LivelyBlue,
+                        color = livelyTextColor(LivelyBlue),
                         fontWeight = FontWeight.Medium
                     )
                 } else if (status != BillStatus.SKIPPED && status != BillStatus.PAUSED) {
@@ -292,15 +293,16 @@ private fun BillCard(
 
 @Composable
 private fun StatusChip(label: String, color: Color) {
+    val chipColor = livelyTextColor(color)
     Text(
         text = label,
         style = MaterialTheme.typography.labelSmall,
         fontWeight = FontWeight.Medium,
-        color = color,
+        color = chipColor,
         maxLines = 1,
         modifier = Modifier
             .clip(RoundedCornerShape(percent = 50))
-            .background(color.copy(alpha = 0.12f))
+            .background(chipColor.copy(alpha = 0.14f))
             .padding(horizontal = 8.dp, vertical = 2.dp)
     )
 }

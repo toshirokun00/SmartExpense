@@ -35,6 +35,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -55,6 +57,26 @@ val LivelyAmber: Color = Color(0xFF2563EB)
 val LivelyGreen: Color = Color(0xFF1E40AF)
 val LivelyTeal: Color = Color(0xFF60A5FA)
 val LivelyRose: Color = Color(0xFF1E3A8A)
+
+/**
+ * Accent color tuned for text and icons on the current surface.
+ *
+ * The shared palette is designed for light backgrounds; several of its blue
+ * stops (e.g. [LivelyRose], [LivelyBlue]) are too dark to read on the dark
+ * theme's surfaces. In dark mode this blends the accent toward the theme's
+ * light primary blue so labels stay legible while keeping their hue, and it
+ * leaves light mode untouched.
+ */
+@Composable
+fun livelyTextColor(accent: Color): Color {
+    val colorScheme = MaterialTheme.colorScheme
+    val isDarkTheme = colorScheme.background.luminance() < 0.5f
+    return if (isDarkTheme) {
+        lerp(accent, colorScheme.primary, 0.8f)
+    } else {
+        accent
+    }
+}
 
 /**
  * Small gradient-backed icon chip used by lively cards and list rows.
@@ -385,7 +407,7 @@ fun LivelyChoicePill(
                 imageVector = icon,
                 contentDescription = null,
                 modifier = Modifier.size(16.dp),
-                tint = if (selected) Color.White else accent
+                tint = if (selected) Color.White else livelyTextColor(accent)
             )
             Spacer(Modifier.width(6.dp))
         }

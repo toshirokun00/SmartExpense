@@ -53,6 +53,7 @@ import com.smartexpense.core.common.toDateString
 import com.smartexpense.designsystems.LivelyIconBadge
 import com.smartexpense.designsystems.LivelyIndigo
 import com.smartexpense.designsystems.LivelyViolet
+import com.smartexpense.designsystems.livelyTextColor
 import java.time.Instant
 import java.time.LocalDate
 import java.time.Month
@@ -262,7 +263,7 @@ private fun MonthCalendar(
                 onClick = onOpenMonthPicker,
                 shape = RoundedCornerShape(percent = 50),
                 color = LivelyIndigo.copy(alpha = 0.10f),
-                contentColor = LivelyIndigo
+                contentColor = livelyTextColor(LivelyIndigo)
             ) {
                 Row(
                     modifier = Modifier.padding(

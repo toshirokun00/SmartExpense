@@ -31,6 +31,9 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.smartexpense.core.common.toDateString
 import com.smartexpense.core.common.toPesoAmount
+import com.smartexpense.designsystems.LivelyConfirmDialog
+import com.smartexpense.designsystems.LivelyIndigo
+import com.smartexpense.designsystems.LivelyRose
 import com.smartexpense.designsystems.ModernEmptyState
 import com.smartexpense.designsystems.ModernHeader
 import com.smartexpense.designsystems.ModernHeaderActionPill
@@ -60,35 +63,20 @@ fun ExpenseScreen(
 
     if (screenState.showDeleteConfirmation) {
 
-        AlertDialog(
-            onDismissRequest = {
-                viewModel.onIntent(
-                    ExpenseIntent.CancelDeleteExpense
-                )
+        LivelyConfirmDialog(
+            title = "Delete Expense",
+            message = "Are you sure you want to delete this expense? " +
+                "It will be removed from your reports and totals.",
+            icon = Icons.Default.Delete,
+            accent = LivelyRose,
+            accentEnd = LivelyIndigo,
+            confirmText = "Delete",
+            confirmIcon = Icons.Default.Delete,
+            onConfirm = {
+                viewModel.onIntent(ExpenseIntent.ConfirmDeleteExpense)
             },
-            title = {
-                Text("Delete Expense")
-            },
-            text = {
-                Text("Are you sure you want to delete this expense?")
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        viewModel.onIntent(ExpenseIntent.ConfirmDeleteExpense)
-                    }
-                ) {
-                    Text("Delete")
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = {
-                        viewModel.onIntent(ExpenseIntent.CancelDeleteExpense)
-                    }
-                ) {
-                    Text("Cancel")
-                }
+            onDismiss = {
+                viewModel.onIntent(ExpenseIntent.CancelDeleteExpense)
             }
         )
     }

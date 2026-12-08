@@ -41,6 +41,7 @@ import com.smartexpense.bills.util.intervalUnitLabel
 import com.smartexpense.bills.util.reminderDaysLabel
 import com.smartexpense.bills.viewmodel.BillFormViewModel
 import com.smartexpense.designsystems.LivelyBlue
+import com.smartexpense.designsystems.LivelyConfirmDialog
 import com.smartexpense.designsystems.LivelyIndigo
 import com.smartexpense.designsystems.LivelyRose
 import com.smartexpense.designsystems.LivelySectionCard
@@ -48,6 +49,7 @@ import com.smartexpense.designsystems.LivelyToggleRow
 import com.smartexpense.designsystems.LivelyViolet
 import com.smartexpense.designsystems.ModernHeader
 import com.smartexpense.designsystems.MoneyAmountField
+import com.smartexpense.designsystems.livelyTextColor
 import com.smartexpense.domain.model.BillAmountType
 import com.smartexpense.domain.model.BillFrequency
 import com.smartexpense.domain.model.PaymentMethod
@@ -586,7 +588,7 @@ fun BillFormScreen(
                                         modifier = Modifier.weight(1f),
                                         enabled = !form.isSaving,
                                         colors = ButtonDefaults.textButtonColors(
-                                            contentColor = LivelyBlue
+                                            contentColor = livelyTextColor(LivelyBlue)
                                         )
                                     ) {
                                         Icon(
@@ -603,7 +605,7 @@ fun BillFormScreen(
                                     modifier = Modifier.weight(1f),
                                     enabled = !form.isSaving,
                                     colors = ButtonDefaults.textButtonColors(
-                                        contentColor = LivelyRose
+                                        contentColor = livelyTextColor(LivelyRose)
                                     )
                                 ) {
                                     Icon(
@@ -625,40 +627,19 @@ fun BillFormScreen(
     }
 
     if (confirmDelete) {
-        AlertDialog(
-            onDismissRequest = { confirmDelete = false },
-            title = {
-                Text(
-                    "Delete bill?",
-                    fontWeight = FontWeight.Medium,
-                    color = LivelyRose
-                )
+        LivelyConfirmDialog(
+            title = "Delete bill?",
+            message = "This bill and its payment history will be permanently removed.",
+            icon = Icons.Default.Delete,
+            accent = LivelyRose,
+            accentEnd = LivelyIndigo,
+            confirmText = "Delete",
+            confirmIcon = Icons.Default.Delete,
+            onConfirm = {
+                confirmDelete = false
+                viewModel.onIntent(BillFormIntent.Delete)
             },
-            text = { Text("This bill and its payment history will be permanently removed.") },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        confirmDelete = false
-                        viewModel.onIntent(BillFormIntent.Delete)
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = LivelyRose,
-                        contentColor = Color.White
-                    ),
-                    shape = RoundedCornerShape(percent = 50)
-                ) {
-                    Text("Delete", fontWeight = FontWeight.Medium)
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = { confirmDelete = false },
-                    colors = ButtonDefaults.textButtonColors(contentColor = LivelyIndigo)
-                ) {
-                    Text("Cancel", fontWeight = FontWeight.Medium)
-                }
-            },
-            shape = RoundedCornerShape(24.dp)
+            onDismiss = { confirmDelete = false }
         )
     }
 }
