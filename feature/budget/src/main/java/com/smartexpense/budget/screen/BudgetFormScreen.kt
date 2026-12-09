@@ -2,14 +2,16 @@ package com.smartexpense.budget.screen
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Category
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Wallet
 import androidx.compose.material3.*
@@ -20,15 +22,28 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.smartexpense.core.common.toDateString
+import com.smartexpense.core.common.toPesoAmount
+import com.smartexpense.core.common.util.MoneyInputUtil
+import com.smartexpense.designsystems.DateRangeCalendarDialog
+import com.smartexpense.designsystems.LivelyIconBadge
+import com.smartexpense.designsystems.LivelyConfirmDialog
+import com.smartexpense.designsystems.LivelyDialogDetailRow
+import com.smartexpense.designsystems.LivelyIndigo
+import com.smartexpense.designsystems.LivelyPink
+import com.smartexpense.designsystems.LivelyViolet
 import com.smartexpense.designsystems.ModernHeader
 import com.smartexpense.designsystems.MoneyAmountField
+import com.smartexpense.designsystems.livelyTextColor
 import com.smartexpense.budget.effect.BudgetEffect
 import com.smartexpense.budget.intent.BudgetIntent
 import com.smartexpense.budget.viewmodel.BudgetViewModel
 import org.koin.androidx.compose.koinViewModel
+
+private const val MILLIS_PER_DAY = 86_400_000L
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -45,8 +60,8 @@ fun BudgetFormScreen(
     }
 
     var showCategoryDropdown by remember { mutableStateOf(false) }
-    var showStartDatePicker by remember { mutableStateOf(false) }
-    var showEndDatePicker by remember { mutableStateOf(false) }
+    var showDateRangePicker by remember { mutableStateOf(false) }
+    var showUpdateConfirm by remember { mutableStateOf(false) }
 
     LaunchedEffect(budgetId) {
         if (budgetId != null) {
@@ -143,6 +158,10 @@ fun BudgetFormScreen(
                                 )
                             }
 
+                            val selectedCategory = uiState.categories.firstOrNull {
+                                it.id == uiState.form.categoryId
+                            }
+
                             ExposedDropdownMenuBox(
                                 expanded = showCategoryDropdown,
                                 onExpandedChange = {
@@ -150,12 +169,7 @@ fun BudgetFormScreen(
                                 }
                             ) {
                                 OutlinedTextField(
-                                    value = uiState.categories
-                                        .firstOrNull {
-                                            it.id == uiState.form.categoryId
-                                        }
-                                        ?.name
-                                        ?: "",
+                                    value = selectedCategory?.name ?: "",
                                     onValueChange = {},
                                     readOnly = true,
                                     label = {
@@ -178,10 +192,9 @@ fun BudgetFormScreen(
                                     }
                                 ) {
                                     uiState.categories.forEach { category ->
-                                        DropdownMenuItem(
-                                            text = {
-                                                Text(category.name)
-                                            },
+                                        CategoryDropdownItem(
+                                            name = category.name,
+                                            selected = category.id == uiState.form.categoryId,
                                             onClick = {
                                                 viewModel.onIntent(
                                                     BudgetIntent.CategoryChanged(
@@ -206,55 +219,21 @@ fun BudgetFormScreen(
                                 shape = RoundedCornerShape(14.dp)
                             )
 
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                OutlinedTextField(
-                                    value = uiState.form.startDate
-                                        ?.toDateString()
-                                        ?: "",
-                                    onValueChange = {},
-                                    readOnly = true,
-                                    label = {
-                                        Text("Start Date")
-                                    },
-                                    modifier = Modifier.weight(1f)
-                                        .padding(end = 6.dp),
-                                    shape = RoundedCornerShape(14.dp),
-                                    trailingIcon = {
-                                        IconButton(onClick = { showStartDatePicker = true }) {
-                                            Icon(
-                                                imageVector = Icons.Default.DateRange,
-                                                contentDescription = "Pick start date"
-                                            )
-                                        }
-                                    }
-                                )
+                            val startDate = uiState.form.startDate
+                            val endDate = uiState.form.endDate
+                            val rangeText = when {
+                                startDate != null && endDate != null ->
+                                    "${startDate.toDateString()} – ${endDate.toDateString()}"
 
-                                OutlinedTextField(
-                                    value = uiState.form.endDate
-                                        ?.toDateString()
-                                        ?: "",
-                                    onValueChange = {},
-                                    readOnly = true,
-                                    label = {
-                                        Text("End Date")
-                                    },
-                                    modifier = Modifier.weight(1f)
-                                        .padding(start = 6.dp),
-                                    shape = RoundedCornerShape(14.dp),
-                                    trailingIcon = {
-                                        IconButton(onClick = { showEndDatePicker = true }) {
-                                            Icon(
-                                                imageVector = Icons.Default.DateRange,
-                                                contentDescription = "Pick end date"
-                                            )
-                                        }
-                                    }
-                                )
+                                startDate != null -> "Starts ${startDate.toDateString()}"
+                                else -> "Select a start and end date"
                             }
+
+                            BudgetDateRangeField(
+                                rangeText = rangeText,
+                                hasRange = startDate != null && endDate != null,
+                                onClick = { showDateRangePicker = true }
+                            )
 
                             Spacer(modifier = Modifier.height(8.dp))
 
@@ -276,7 +255,7 @@ fun BudgetFormScreen(
                                             if (budgetId == null) {
                                                 viewModel.onIntent(BudgetIntent.AddBudget)
                                             } else {
-                                                viewModel.onIntent(BudgetIntent.UpdateBudget)
+                                                showUpdateConfirm = true
                                             }
                                         }
                                     )
@@ -307,65 +286,223 @@ fun BudgetFormScreen(
         }
     }
 
-    if (showStartDatePicker) {
-        val datePickerState = rememberDatePickerState(
-            initialSelectedDateMillis = uiState.form.startDate ?: System.currentTimeMillis()
-        )
-
-        DatePickerDialog(
-            onDismissRequest = {
-                showStartDatePicker = false
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        datePickerState.selectedDateMillis?.let { date ->
-                            viewModel.onIntent(BudgetIntent.StartDateChanged(date))
-                        }
-                        showStartDatePicker = false
-                    }
-                ) {
-                    Text("OK")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showStartDatePicker = false }) {
-                    Text("Cancel")
-                }
+    if (showDateRangePicker) {
+        DateRangeCalendarDialog(
+            initialStartDateInclusive = uiState.form.startDate ?: 0L,
+            initialEndDateExclusive = uiState.form.endDate?.let { it + MILLIS_PER_DAY } ?: 0L,
+            onDismiss = { showDateRangePicker = false },
+            onRangeSelected = { startInclusive, endExclusive ->
+                viewModel.onIntent(BudgetIntent.StartDateChanged(startInclusive))
+                // The calendar returns an exclusive end; budgets store the
+                // last day of the period (inclusive).
+                viewModel.onIntent(
+                    BudgetIntent.EndDateChanged(endExclusive - MILLIS_PER_DAY)
+                )
+                showDateRangePicker = false
             }
-        ) {
-            DatePicker(state = datePickerState)
-        }
+        )
     }
 
-    if (showEndDatePicker) {
-        val datePickerState = rememberDatePickerState(
-            initialSelectedDateMillis = uiState.form.endDate ?: uiState.form.startDate ?: System.currentTimeMillis()
+    if (showUpdateConfirm) {
+        val selectedCategory = uiState.categories.firstOrNull {
+            it.id == uiState.form.categoryId
+        }
+        BudgetUpdateConfirmDialog(
+            categoryName = selectedCategory?.name.orEmpty(),
+            amount = uiState.form.amount,
+            startDate = uiState.form.startDate,
+            endDate = uiState.form.endDate,
+            onDismiss = { showUpdateConfirm = false },
+            onConfirm = {
+                showUpdateConfirm = false
+                viewModel.onIntent(BudgetIntent.UpdateBudget)
+            }
+        )
+    }
+}
+
+@Composable
+private fun CategoryDropdownItem(
+    name: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    val accentText = livelyTextColor(LivelyIndigo)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 6.dp, vertical = 2.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(
+                if (selected) LivelyIndigo.copy(alpha = 0.12f)
+                else Color.Transparent
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .clip(RoundedCornerShape(11.dp))
+                .background(
+                    Brush.linearGradient(
+                        colors = listOf(
+                            LivelyIndigo.copy(alpha = 0.85f),
+                            LivelyViolet.copy(alpha = 0.85f)
+                        )
+                    )
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = name.take(1).uppercase(),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Medium,
+                color = Color.White
+            )
+        }
+
+        Spacer(Modifier.width(10.dp))
+
+        Text(
+            text = name,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+            color = if (selected) accentText else MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
         )
 
-        DatePickerDialog(
-            onDismissRequest = {
-                showEndDatePicker = false
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        datePickerState.selectedDateMillis?.let { date ->
-                            viewModel.onIntent(BudgetIntent.EndDateChanged(date))
-                        }
-                        showEndDatePicker = false
-                    }
-                ) {
-                    Text("OK")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showEndDatePicker = false }) {
-                    Text("Cancel")
-                }
+        if (selected) {
+            Box(
+                modifier = Modifier
+                    .size(22.dp)
+                    .clip(CircleShape)
+                    .background(LivelyIndigo),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Check,
+                    contentDescription = null,
+                    modifier = Modifier.size(14.dp),
+                    tint = Color.White
+                )
             }
-        ) {
-            DatePicker(state = datePickerState)
         }
     }
+}
+
+@Composable
+private fun BudgetDateRangeField(
+    rangeText: String,
+    hasRange: Boolean,
+    onClick: () -> Unit
+) {
+    val shape = RoundedCornerShape(16.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(LivelyIndigo.copy(alpha = 0.06f))
+            .border(
+                width = 1.dp,
+                color = LivelyIndigo.copy(alpha = 0.22f),
+                shape = shape
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        LivelyIconBadge(
+            icon = Icons.Default.DateRange,
+            accent = LivelyIndigo,
+            accentEnd = LivelyViolet,
+            size = 38.dp,
+            shape = RoundedCornerShape(12.dp)
+        )
+
+        Spacer(Modifier.width(12.dp))
+
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = "Budget period",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = rangeText,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium,
+                color = if (hasRange) {
+                    MaterialTheme.colorScheme.onSurface
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+
+        Icon(
+            imageVector = Icons.Default.ChevronRight,
+            contentDescription = "Choose budget period",
+            modifier = Modifier.size(20.dp),
+            tint = livelyTextColor(LivelyIndigo)
+        )
+    }
+}
+
+@Composable
+private fun BudgetUpdateConfirmDialog(
+    categoryName: String,
+    amount: String,
+    startDate: Long?,
+    endDate: Long?,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit
+) {
+    val periodText = when {
+        startDate != null && endDate != null ->
+            "${startDate.toDateString()} – ${endDate.toDateString()}"
+
+        startDate != null -> "From ${startDate.toDateString()}"
+        else -> "Not set"
+    }
+    val formattedAmount = MoneyInputUtil.cleanAmount(amount)
+        .toDoubleOrNull()
+        ?.toPesoAmount()
+        ?: "₱$amount"
+
+    LivelyConfirmDialog(
+        title = "Update this budget?",
+        message = "Review the changes below before saving.",
+        icon = Icons.Default.Wallet,
+        accent = LivelyIndigo,
+        accentEnd = LivelyViolet,
+        confirmText = "Save Changes",
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
+        dismissText = "Keep editing",
+        confirmIcon = Icons.Default.Check,
+        content = {
+            LivelyDialogDetailRow(
+                label = "Category",
+                value = categoryName.ifBlank { "—" },
+                accent = LivelyIndigo
+            )
+            LivelyDialogDetailRow(
+                label = "Amount",
+                value = formattedAmount,
+                accent = LivelyIndigo
+            )
+            LivelyDialogDetailRow(
+                label = "Period",
+                value = periodText,
+                accent = LivelyIndigo
+            )
+        }
+    )
 }

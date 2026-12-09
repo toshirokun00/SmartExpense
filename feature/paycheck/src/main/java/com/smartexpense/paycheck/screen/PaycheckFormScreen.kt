@@ -26,7 +26,6 @@ import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.Receipt
 import androidx.compose.material.icons.filled.Repeat
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
@@ -62,6 +61,7 @@ import com.smartexpense.core.common.toDateString
 import com.smartexpense.core.common.toPesoAmount
 import com.smartexpense.core.common.util.MoneyInputUtil
 import com.smartexpense.designsystems.LivelyBlue
+import com.smartexpense.designsystems.LivelyConfirmDialog
 import com.smartexpense.designsystems.LivelyIndigo
 import com.smartexpense.designsystems.LivelyRose
 import com.smartexpense.designsystems.LivelySectionCard
@@ -70,6 +70,7 @@ import com.smartexpense.designsystems.ModernEmptyState
 import com.smartexpense.designsystems.ModernHeader
 import com.smartexpense.designsystems.ModernHeaderActionPill
 import com.smartexpense.designsystems.MoneyAmountField
+import com.smartexpense.designsystems.livelyTextColor
 import com.smartexpense.domain.model.Bill
 import com.smartexpense.domain.model.PaycheckFrequency
 import com.smartexpense.domain.model.isOccurrencePaid
@@ -159,108 +160,51 @@ fun PaycheckFormScreen(
     }
 
     if (confirmDelete) {
-        AlertDialog(
-            onDismissRequest = { confirmDelete = false },
-            title = {
-                Text(
-                    text = if (uiState.form.isRecurringOccurrence) {
-                        "Delete recurring paycheck?"
-                    } else {
-                        "Delete paycheck?"
-                    },
-                    fontWeight = FontWeight.Medium,
-                    color = LivelyRose
-                )
+        LivelyConfirmDialog(
+            title = if (uiState.form.isRecurringOccurrence) {
+                "Delete recurring paycheck?"
+            } else {
+                "Delete paycheck?"
             },
-            text = {
-                Text(
-                    if (uiState.form.isRecurringOccurrence) {
-                        "This paycheck is part of a recurring schedule. " +
-                            "Every paycheck created by this schedule will " +
-                            "also be deleted, and the schedule will stop repeating."
-                    } else {
-                        "This paycheck will be permanently removed."
-                    }
-                )
+            message = if (uiState.form.isRecurringOccurrence) {
+                "This paycheck is part of a recurring schedule. " +
+                    "Every paycheck created by this schedule will " +
+                    "also be deleted, and the schedule will stop repeating."
+            } else {
+                "This paycheck will be permanently removed."
             },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        confirmDelete = false
-                        viewModel.onIntent(PaycheckFormIntent.Delete)
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = LivelyRose,
-                        contentColor = Color.White
-                    ),
-                    shape = RoundedCornerShape(percent = 50)
-                ) {
-                    Text(
-                        text = if (uiState.form.isRecurringOccurrence) {
-                            "Delete all"
-                        } else {
-                            "Delete"
-                        },
-                        fontWeight = FontWeight.Medium
-                    )
-                }
+            icon = Icons.Default.Delete,
+            accent = LivelyRose,
+            accentEnd = LivelyIndigo,
+            confirmText = if (uiState.form.isRecurringOccurrence) {
+                "Delete all"
+            } else {
+                "Delete"
             },
-            dismissButton = {
-                TextButton(
-                    onClick = { confirmDelete = false },
-                    colors = ButtonDefaults.textButtonColors(
-                        contentColor = LivelyIndigo
-                    )
-                ) {
-                    Text("Cancel", fontWeight = FontWeight.Medium)
-                }
+            confirmIcon = Icons.Default.Delete,
+            onConfirm = {
+                confirmDelete = false
+                viewModel.onIntent(PaycheckFormIntent.Delete)
             },
-            shape = RoundedCornerShape(24.dp)
+            onDismiss = { confirmDelete = false }
         )
     }
 
     if (confirmStop) {
-        AlertDialog(
-            onDismissRequest = { confirmStop = false },
-            title = {
-                Text(
-                    text = "Stop repeating paycheck?",
-                    fontWeight = FontWeight.Medium,
-                    color = LivelyRose
-                )
+        LivelyConfirmDialog(
+            title = "Stop repeating paycheck?",
+            message = "This paycheck will be kept. Every later paycheck of " +
+                "this schedule will be removed.",
+            icon = Icons.Default.Repeat,
+            accent = LivelyIndigo,
+            accentEnd = LivelyViolet,
+            confirmText = "Stop after this",
+            confirmIcon = Icons.Default.Check,
+            onConfirm = {
+                confirmStop = false
+                viewModel.onIntent(PaycheckFormIntent.StopRepeating)
             },
-            text = {
-                Text(
-                    "This paycheck will be kept. Every later paycheck of " +
-                        "this schedule will be removed."
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        confirmStop = false
-                        viewModel.onIntent(PaycheckFormIntent.StopRepeating)
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = LivelyRose,
-                        contentColor = Color.White
-                    ),
-                    shape = RoundedCornerShape(percent = 50)
-                ) {
-                    Text("Stop after this", fontWeight = FontWeight.Medium)
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = { confirmStop = false },
-                    colors = ButtonDefaults.textButtonColors(
-                        contentColor = LivelyIndigo
-                    )
-                ) {
-                    Text("Cancel", fontWeight = FontWeight.Medium)
-                }
-            },
-            shape = RoundedCornerShape(24.dp)
+            onDismiss = { confirmStop = false }
         )
     }
 }

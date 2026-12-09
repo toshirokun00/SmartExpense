@@ -46,6 +46,7 @@ import com.smartexpense.core.common.toPesoAmount
 import com.smartexpense.dashoard.intent.DashboardIntent
 import com.smartexpense.dashoard.viewmodel.DashboardViewModel
 import com.smartexpense.designsystems.LivelyProgressBar
+import com.smartexpense.designsystems.livelyTextColor
 import com.smartexpense.domain.model.BudgetInsight
 import com.smartexpense.domain.model.Expense
 import com.smartexpense.domain.model.ExpenseSyncStatus
@@ -557,7 +558,7 @@ private fun StatCard(
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Medium,
                     letterSpacing = 0.8.sp,
-                    color = accentColor
+                    color = livelyTextColor(accentColor)
                 )
             }
 
@@ -672,7 +673,7 @@ private fun DashboardInsightCard(insight: BudgetInsight) {
                     text = title,
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Medium,
-                    color = accent
+                    color = livelyTextColor(accent)
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(

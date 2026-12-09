@@ -148,43 +148,19 @@ fun BudgetScreen(
     // Delete Confirmation
     if (screenState.showDeleteConfirmation) {
 
-        AlertDialog(
-            onDismissRequest = {
-                viewModel.onIntent(
-                    BudgetIntent.CancelDeleteBudget
-                )
+        LivelyConfirmDialog(
+            title = "Delete Budget",
+            message = "Are you sure you want to delete this budget?",
+            icon = Icons.Default.Delete,
+            accent = LivelyRose,
+            accentEnd = LivelyIndigo,
+            confirmText = "Delete",
+            confirmIcon = Icons.Default.Delete,
+            onConfirm = {
+                viewModel.onIntent(BudgetIntent.ConfirmDeleteBudget)
             },
-            title = {
-                Text("Delete Budget")
-            },
-            text = {
-                Text(
-                    "Are you sure you want to delete this budget?"
-                )
-            },
-            confirmButton = {
-
-                TextButton(
-                    onClick = {
-                        viewModel.onIntent(
-                            BudgetIntent.ConfirmDeleteBudget
-                        )
-                    }
-                ) {
-                    Text("Delete")
-                }
-            },
-            dismissButton = {
-
-                TextButton(
-                    onClick = {
-                        viewModel.onIntent(
-                            BudgetIntent.CancelDeleteBudget
-                        )
-                    }
-                ) {
-                    Text("Cancel")
-                }
+            onDismiss = {
+                viewModel.onIntent(BudgetIntent.CancelDeleteBudget)
             }
         )
     }

@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.smartexpense.budget.screen.BudgetFormScreen
 import com.smartexpense.budget.screen.BudgetScreen
 import com.smartexpense.budget.viewmodel.BudgetViewModel
 import com.smartexpense.domain.model.AppSettings
@@ -114,7 +115,11 @@ class BudgetScreenTest {
         val viewModel = buildViewModel(spent = 0.0)
 
         composeRule.setContent {
-            BudgetScreen(viewModel = viewModel)
+            BudgetFormScreen(
+                viewModel = viewModel,
+                onNavigateBack = {},
+                onSaved = {}
+            )
         }
 
         awaitText("Budget Amount")
@@ -167,7 +172,11 @@ class BudgetScreenTest {
         )
 
         composeRule.setContent {
-            BudgetScreen(viewModel = viewModel)
+            BudgetScreen(
+                viewModel = viewModel,
+                onAddBudgetClick = {},
+                onEditBudgetClick = {}
+            )
         }
 
         composeRule
@@ -192,7 +201,11 @@ class BudgetScreenTest {
         val viewModel = buildViewModel(spent = 850.0)
 
         composeRule.setContent {
-            BudgetScreen(viewModel = viewModel)
+            BudgetScreen(
+                viewModel = viewModel,
+                onAddBudgetClick = {},
+                onEditBudgetClick = {}
+            )
         }
 
         awaitText("85% used")
@@ -217,7 +230,11 @@ class BudgetScreenTest {
         val viewModel = buildViewModel(spent = 1_200.0)
 
         composeRule.setContent {
-            BudgetScreen(viewModel = viewModel)
+            BudgetScreen(
+                viewModel = viewModel,
+                onAddBudgetClick = {},
+                onEditBudgetClick = {}
+            )
         }
 
         awaitText("120% used")

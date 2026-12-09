@@ -1,4 +1,4 @@
-package com.smartexpense.reports.component
+package com.smartexpense.designsystems
 
 import androidx.compose.foundation.Indication
 import androidx.compose.foundation.background
@@ -47,7 +47,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.platform.LocalLocale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.smartexpense.core.common.toDateString
@@ -55,6 +55,7 @@ import com.smartexpense.designsystems.LivelyCyan
 import com.smartexpense.designsystems.LivelyIconBadge
 import com.smartexpense.designsystems.LivelyIndigo
 import com.smartexpense.designsystems.LivelyViolet
+import com.smartexpense.designsystems.livelyTextColor
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
@@ -272,7 +273,7 @@ private fun MonthCalendar(
     onOpenMonthPicker: () -> Unit,
     onDayClick: (LocalDate) -> Unit
 ) {
-    val locale = LocalLocale.current.platformLocale
+    val locale = run { val ls = LocalConfiguration.current.locales; if (ls.isEmpty) java.util.Locale.US else ls.get(0) }
     val today = LocalDate.now()
     val accent = LivelyIndigo
     val rangeColor = LivelyIndigo.copy(alpha = 0.14f)
@@ -313,7 +314,7 @@ private fun MonthCalendar(
                 onClick = onOpenMonthPicker,
                 shape = RoundedCornerShape(percent = 50),
                 color = LivelyIndigo.copy(alpha = 0.10f),
-                contentColor = LivelyIndigo
+                contentColor = livelyTextColor(LivelyIndigo)
             ) {
                 Row(
                     modifier = Modifier.padding(
@@ -468,7 +469,7 @@ private fun MonthYearPicker(
     onMonthSelected: (Month) -> Unit,
     onBack: () -> Unit
 ) {
-    val locale = LocalLocale.current.platformLocale
+    val locale = run { val ls = LocalConfiguration.current.locales; if (ls.isEmpty) java.util.Locale.US else ls.get(0) }
 
     Column(
         modifier = Modifier

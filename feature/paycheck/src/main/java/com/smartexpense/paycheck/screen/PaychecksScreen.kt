@@ -1,5 +1,6 @@
 package com.smartexpense.paycheck.screen
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -26,12 +27,12 @@ import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Repeat
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -54,6 +55,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.smartexpense.core.common.toDateString
 import com.smartexpense.core.common.toPesoAmount
 import com.smartexpense.designsystems.LivelyBlue
+import com.smartexpense.designsystems.LivelyDialog
+import com.smartexpense.designsystems.LivelyGradientButton
 import com.smartexpense.designsystems.LivelyIconBadge
 import com.smartexpense.designsystems.LivelyIndigo
 import com.smartexpense.designsystems.LivelyProgressBar
@@ -63,6 +66,7 @@ import com.smartexpense.designsystems.LivelyViolet
 import com.smartexpense.designsystems.ModernEmptyState
 import com.smartexpense.designsystems.ModernHeader
 import com.smartexpense.designsystems.ModernHeaderActionPill
+import com.smartexpense.designsystems.livelyTextColor
 import com.smartexpense.domain.model.Bill
 import com.smartexpense.domain.model.Paycheck
 import com.smartexpense.paycheck.intent.PaychecksIntent
@@ -251,15 +255,14 @@ private fun MonthPickerDialog(
     var year by remember(selectedMonth) { mutableIntStateOf(selectedMonth.year) }
     val locale = LocalLocale.current.platformLocale
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Text(
-                text = "Jump to month",
-                fontWeight = FontWeight.Medium
-            )
-        },
-        text = {
+    LivelyDialog(
+        title = "Jump to month",
+        subtitle = "Pick a month to review its paychecks.",
+        icon = Icons.Default.CalendarMonth,
+        accent = LivelyIndigo,
+        accentEnd = LivelyViolet,
+        onDismiss = onDismiss,
+        content = {
             Column(Modifier.fillMaxWidth()) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -269,7 +272,7 @@ private fun MonthPickerDialog(
                         Icon(
                             imageVector = Icons.Default.ChevronLeft,
                             contentDescription = "Previous year",
-                            tint = LivelyIndigo
+                            tint = livelyTextColor(LivelyIndigo)
                         )
                     }
                     Text(
@@ -283,7 +286,7 @@ private fun MonthPickerDialog(
                         Icon(
                             imageVector = Icons.Default.ChevronRight,
                             contentDescription = "Next year",
-                            tint = LivelyIndigo
+                            tint = livelyTextColor(LivelyIndigo)
                         )
                     }
                 }
@@ -314,14 +317,29 @@ private fun MonthPickerDialog(
                 }
             }
         },
-        confirmButton = {
-            TextButton(onClick = onCurrentMonth) {
-                Text("This month")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
+        actions = {
+            LivelyGradientButton(
+                text = "This month",
+                accent = LivelyIndigo,
+                accentEnd = LivelyViolet,
+                icon = Icons.Default.CalendarMonth,
+                onClick = onCurrentMonth
+            )
+
+            OutlinedButton(
+                onClick = onDismiss,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(percent = 50),
+                border = BorderStroke(
+                    1.dp,
+                    MaterialTheme.colorScheme.outlineVariant
+                )
+            ) {
+                Text(
+                    text = "Cancel",
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier.padding(vertical = 4.dp)
+                )
             }
         }
     )

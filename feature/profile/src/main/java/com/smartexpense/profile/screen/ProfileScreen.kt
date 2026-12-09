@@ -7,6 +7,7 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -208,13 +209,13 @@ fun ProfileScreen(
                             imageVector = Icons.Default.CheckCircle,
                             contentDescription = null,
                             modifier = Modifier.size(16.dp),
-                            tint = LivelyGreen
+                            tint = livelyTextColor(LivelyGreen)
                         )
                         Spacer(Modifier.width(6.dp))
                         Text(
                             text = uiState.saveMessage.orEmpty(),
                             style = MaterialTheme.typography.bodySmall,
-                            color = LivelyGreen,
+                            color = livelyTextColor(LivelyGreen),
                             fontWeight = FontWeight.Medium
                         )
                     }
@@ -499,36 +500,27 @@ private fun SignOutConfirmDialog(
     onDismiss: () -> Unit,
     onConfirm: () -> Unit
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        icon = {
-            Icon(
-                imageVector = Icons.Default.Logout,
-                contentDescription = null,
-                tint = ModernErrorColor
+    LivelyConfirmDialog(
+        title = "Sign out of Spendora?",
+        message = "Your data stays safe — you can sign back in anytime.",
+        icon = Icons.Default.Logout,
+        accent = LivelyIndigo,
+        accentEnd = LivelyPink,
+        confirmText = "Sign Out",
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
+        dismissText = "Stay signed in",
+        confirmIcon = Icons.Default.Logout,
+        confirmAccent = LivelyRose,
+        confirmAccentEnd = LivelyIndigo,
+        content = {
+            LivelyDialogNote(
+                text = "You'll need to sign in again to access your " +
+                    "expenses and reports.",
+                accent = LivelyIndigo,
+                icon = Icons.Default.Lock
             )
-        },
-        title = { Text("Sign Out?") },
-        text = {
-            Text("You'll need to sign in again to access your expenses.")
-        },
-        confirmButton = {
-            Button(
-                onClick = onConfirm,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = ModernErrorColor
-                ),
-                shape = RoundedCornerShape(12.dp)
-            ) {
-                Text("Sign Out")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
-            }
-        },
-        shape = RoundedCornerShape(24.dp)
+        }
     )
 }
 
@@ -540,72 +532,57 @@ private fun EditNicknameDialog(
 ) {
     var name by remember { mutableStateOf(currentName) }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        icon = {
-            LivelyIconBadge(
-                icon = Icons.Default.Badge,
-                accent = LivelyIndigo,
-                accentEnd = LivelyViolet,
-                size = 44.dp,
+    LivelyDialog(
+        title = "Edit Nickname",
+        subtitle = "Choose a nickname to personalize your profile.",
+        icon = Icons.Default.Badge,
+        accent = LivelyIndigo,
+        accentEnd = LivelyViolet,
+        onDismiss = onDismiss,
+        content = {
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it },
+                label = { Text("Nickname") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = LivelyIndigo,
+                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                    focusedLabelColor = LivelyIndigo,
+                    cursorColor = LivelyIndigo,
+                    focusedContainerColor = LivelyIndigo.copy(alpha = 0.05f),
+                    unfocusedContainerColor = Color.Transparent
+                ),
                 shape = RoundedCornerShape(14.dp)
             )
         },
-        title = {
-            Text(
-                "Edit Nickname",
-                fontWeight = FontWeight.Medium,
-                color = LivelyIndigo
-            )
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    text = "Choose a nickname to personalize your profile.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text("Nickname") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = LivelyIndigo,
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
-                        focusedLabelColor = LivelyIndigo,
-                        cursorColor = LivelyIndigo,
-                        focusedContainerColor = LivelyIndigo.copy(alpha = 0.05f),
-                        unfocusedContainerColor = Color.Transparent
-                    ),
-                    shape = RoundedCornerShape(14.dp)
-                )
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = { onConfirm(name) },
+        actions = {
+            LivelyGradientButton(
+                text = "Save",
+                accent = LivelyIndigo,
+                accentEnd = LivelyViolet,
+                icon = Icons.Default.Check,
                 enabled = name.isNotBlank(),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = LivelyIndigo,
-                    contentColor = Color.White,
-                    disabledContainerColor = LivelyIndigo.copy(alpha = 0.4f)
-                ),
-                shape = RoundedCornerShape(percent = 50)
-            ) {
-                Text("Save", fontWeight = FontWeight.Medium)
-            }
-        },
-        dismissButton = {
-            TextButton(
+                onClick = { onConfirm(name) }
+            )
+
+            OutlinedButton(
                 onClick = onDismiss,
-                colors = ButtonDefaults.textButtonColors(contentColor = LivelyRose)
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(percent = 50),
+                border = BorderStroke(
+                    1.dp,
+                    MaterialTheme.colorScheme.outlineVariant
+                )
             ) {
-                Text("Cancel", fontWeight = FontWeight.Medium)
+                Text(
+                    text = "Cancel",
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier.padding(vertical = 4.dp)
+                )
             }
-        },
-        shape = RoundedCornerShape(24.dp)
+        }
     )
 }
 

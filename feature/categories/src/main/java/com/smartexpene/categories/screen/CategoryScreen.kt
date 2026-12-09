@@ -20,10 +20,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.smartexpene.categories.effect.CategoryEffect
 import com.smartexpene.categories.intent.CategoryIntent
 import com.smartexpene.categories.viewmodel.CategoryViewModel
+import com.smartexpense.designsystems.LivelyConfirmDialog
 import com.smartexpense.designsystems.LivelyGradientButton
 import com.smartexpense.designsystems.LivelyIndigo
 import com.smartexpense.designsystems.LivelyInfoRow
 import com.smartexpense.designsystems.LivelyPink
+import com.smartexpense.designsystems.LivelyRose
 import com.smartexpense.designsystems.LivelySectionCard
 import com.smartexpense.designsystems.LivelyViolet
 import com.smartexpense.designsystems.ModernEmptyState
@@ -70,33 +72,20 @@ fun CategoryScreen(
     }
 
     if (screenState.showDeleteConfirmation) {
-        AlertDialog(
-            onDismissRequest = {
+        LivelyConfirmDialog(
+            title = "Delete Category",
+            message = "Are you sure you want to delete this category? " +
+                "Expenses already filed under it will keep their history.",
+            icon = Icons.Default.Delete,
+            accent = LivelyRose,
+            accentEnd = LivelyIndigo,
+            confirmText = "Delete",
+            confirmIcon = Icons.Default.Delete,
+            onConfirm = {
+                viewModel.onIntent(CategoryIntent.ConfirmDeleteCategory)
+            },
+            onDismiss = {
                 viewModel.onIntent(CategoryIntent.CancelDeleteCategory)
-            },
-            title = {
-                Text("Delete Category")
-            },
-            text = {
-                Text("Are you sure you want to delete this category?")
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        viewModel.onIntent(CategoryIntent.ConfirmDeleteCategory)
-                    }
-                ) {
-                    Text("Delete")
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = {
-                        viewModel.onIntent(CategoryIntent.CancelDeleteCategory)
-                    }
-                ) {
-                    Text("Cancel")
-                }
             }
         )
     }

@@ -187,36 +187,20 @@ fun RecurringExpenseListScreen(
     }
 
     if (screenState.showDeleteConfirmation) {
-        AlertDialog(
-            onDismissRequest = {
+        LivelyConfirmDialog(
+            title = "Delete recurring expense?",
+            message = "Generated expenses stay in your history. " +
+                "No new occurrences will be created.",
+            icon = Icons.Default.Delete,
+            accent = LivelyRose,
+            accentEnd = LivelyIndigo,
+            confirmText = "Delete",
+            confirmIcon = Icons.Default.Delete,
+            onConfirm = {
+                viewModel.onIntent(RecurringExpenseIntent.ConfirmDelete)
+            },
+            onDismiss = {
                 viewModel.onIntent(RecurringExpenseIntent.CancelDelete)
-            },
-            title = {
-                Text("Delete recurring expense?")
-            },
-            text = {
-                Text(
-                    "Generated expenses stay in your history. " +
-                        "No new occurrences will be created."
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        viewModel.onIntent(RecurringExpenseIntent.ConfirmDelete)
-                    }
-                ) {
-                    Text("Delete")
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = {
-                        viewModel.onIntent(RecurringExpenseIntent.CancelDelete)
-                    }
-                ) {
-                    Text("Cancel")
-                }
             }
         )
     }

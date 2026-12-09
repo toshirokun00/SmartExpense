@@ -61,7 +61,7 @@ import com.smartexpense.designsystems.ModernSectionHeader
 import com.smartexpense.domain.export.ReportExportFormat
 import com.smartexpense.domain.export.ReportExportType
 import com.smartexpense.reports.component.CategorySpendingChart
-import com.smartexpense.reports.component.DateRangeCalendarDialog
+import com.smartexpense.designsystems.DateRangeCalendarDialog
 import com.smartexpense.reports.component.DailySpendingChart
 import com.smartexpense.reports.effect.ReportsEffect
 import com.smartexpense.reports.export.ReportShareIntentFactory
