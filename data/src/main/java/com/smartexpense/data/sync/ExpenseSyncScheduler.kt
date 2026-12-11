@@ -19,6 +19,10 @@ class ExpenseSyncScheduler(
         enqueue(ExistingWorkPolicy.APPEND_OR_REPLACE)
     }
 
+    fun cancel() {
+        WorkManager.getInstance(context).cancelUniqueWork(UNIQUE_WORK_NAME)
+    }
+
     private fun enqueue(policy: ExistingWorkPolicy) {
         val workManager = WorkManager.getInstance(context)
 

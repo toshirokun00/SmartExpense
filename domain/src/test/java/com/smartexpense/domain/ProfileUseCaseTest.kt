@@ -1,9 +1,11 @@
 package com.smartexpense.domain
 
+import com.smartexpense.domain.model.AppSettings
 import com.smartexpense.domain.model.UserProfile
 import com.smartexpense.domain.repository.AuthRepository
 import com.smartexpense.domain.repository.ProfileRemoteRepository
 import com.smartexpense.domain.repository.ProfileRepository
+import com.smartexpense.domain.repository.SettingsRepository
 import com.smartexpense.domain.repository.UserDetails
 import com.smartexpense.domain.usecase.ProfileUseCase
 import io.mockk.Runs
@@ -27,6 +29,7 @@ class ProfileUseCaseTest {
     private lateinit var profileRepository: ProfileRepository
     private lateinit var authRepository: AuthRepository
     private lateinit var profileRemoteRepository: ProfileRemoteRepository
+    private lateinit var settingsRepository: SettingsRepository
     private lateinit var useCase: ProfileUseCase
 
     @Before
@@ -34,15 +37,21 @@ class ProfileUseCaseTest {
         profileRepository = mockk()
         authRepository = mockk()
         profileRemoteRepository = mockk()
+        settingsRepository = mockk()
+        coEvery {
+            settingsRepository.getSettings()
+        } returns flowOf(AppSettings())
         useCase = ProfileUseCase(
             profileRepository = profileRepository,
             authRepository = authRepository,
-            profileRemoteRepository = profileRemoteRepository
+            profileRemoteRepository = profileRemoteRepository,
+            settingsRepository = settingsRepository
         )
     }
 
     @Test
     fun `saveProfile persists to local store and remote`() = runTest {
+        coEvery { authRepository.getDataOwnerId() } returns "user-1"
         coEvery { authRepository.getCurrentUserId() } returns "user-1"
         coEvery { profileRepository.saveProfile(any(), any(), any()) } just Runs
         coEvery {
@@ -63,13 +72,40 @@ class ProfileUseCaseTest {
     }
 
     @Test
-    fun `saveProfile does nothing when no user is signed in`() = runTest {
-        coEvery { authRepository.getCurrentUserId() } returns null
+    fun `saveProfile does not upload when cloud backup is paused`() = runTest {
+        coEvery { authRepository.getDataOwnerId() } returns "user-1"
+        coEvery { authRepository.getCurrentUserId() } returns "user-1"
+        coEvery {
+            settingsRepository.getSettings()
+        } returns flowOf(AppSettings(cloudBackupEnabled = false))
+        coEvery { profileRepository.saveProfile(any(), any(), any()) } just Runs
 
         useCase.saveProfile(username = "Malvin", avatarUri = null)
 
+        coVerify(exactly = 1) {
+            profileRepository.saveProfile("user-1", "Malvin", null)
+        }
         coVerify(exactly = 0) {
-            profileRepository.saveProfile(any(), any(), any())
+            profileRemoteRepository.saveProfile(any(), any(), any())
+        }
+    }
+
+    @Test
+    fun `saveProfile stays local when signed out`() = runTest {
+        coEvery {
+            authRepository.getDataOwnerId()
+        } returns AuthRepository.OFFLINE_OWNER_ID
+        coEvery { authRepository.getCurrentUserId() } returns null
+        coEvery { profileRepository.saveProfile(any(), any(), any()) } just Runs
+
+        useCase.saveProfile(username = "Malvin", avatarUri = null)
+
+        coVerify(exactly = 1) {
+            profileRepository.saveProfile(
+                AuthRepository.OFFLINE_OWNER_ID,
+                "Malvin",
+                null
+            )
         }
         coVerify(exactly = 0) {
             profileRemoteRepository.saveProfile(any(), any(), any())
@@ -127,7 +163,7 @@ class ProfileUseCaseTest {
 
     @Test
     fun `observeLocalProfileForCurrentUser returns local profile`() = runTest {
-        coEvery { authRepository.getCurrentUserId() } returns "user-1"
+        coEvery { authRepository.getDataOwnerId() } returns "user-1"
         every { profileRepository.observeProfile("user-1") } returns flowOf(
             UserProfile(
                 userId = "user-1",
@@ -143,13 +179,20 @@ class ProfileUseCaseTest {
     }
 
     @Test
-    fun `observeLocalProfileForCurrentUser returns null when no user`() =
+    fun `observeLocalProfileForCurrentUser uses the offline owner`() =
         runTest {
-            coEvery { authRepository.getCurrentUserId() } returns null
+            coEvery {
+                authRepository.getDataOwnerId()
+            } returns AuthRepository.OFFLINE_OWNER_ID
+            every {
+                profileRepository.observeProfile(AuthRepository.OFFLINE_OWNER_ID)
+            } returns flowOf(null)
 
             assertNull(useCase.observeLocalProfileForCurrentUser())
 
-            verify(exactly = 0) { profileRepository.observeProfile(any()) }
+            verify(exactly = 1) {
+                profileRepository.observeProfile(AuthRepository.OFFLINE_OWNER_ID)
+            }
         }
 
     @Test
@@ -165,6 +208,7 @@ class ProfileUseCaseTest {
 
     @Test
     fun `saveProfile persists the uploaded public URL locally`() = runTest {
+        coEvery { authRepository.getDataOwnerId() } returns "user-1"
         coEvery { authRepository.getCurrentUserId() } returns "user-1"
         coEvery { profileRepository.saveProfile(any(), any(), any()) } just Runs
         coEvery {
@@ -189,7 +233,8 @@ class ProfileUseCaseTest {
 
     @Test
     fun `removeAvatar clears local avatar and deletes remote avatar`() = runTest {
-        coEvery { authRepository.getCurrentUserId() } returns "user-1"
+        coEvery { authRepository.getDataOwnerId() } returns "user-1"
+        coEvery { authRepository.isSignedIn() } returns true
         coEvery { profileRepository.saveProfile(any(), any(), any()) } just Runs
         coEvery {
             profileRemoteRepository.saveProfile(any(), any(), any())
@@ -208,13 +253,21 @@ class ProfileUseCaseTest {
     }
 
     @Test
-    fun `removeAvatar does nothing when no user is signed in`() = runTest {
-        coEvery { authRepository.getCurrentUserId() } returns null
+    fun `removeAvatar stays local when signed out`() = runTest {
+        coEvery {
+            authRepository.getDataOwnerId()
+        } returns AuthRepository.OFFLINE_OWNER_ID
+        coEvery { authRepository.isSignedIn() } returns false
+        coEvery { profileRepository.saveProfile(any(), any(), any()) } just Runs
 
         useCase.removeAvatar(username = "Malvin")
 
-        coVerify(exactly = 0) {
-            profileRepository.saveProfile(any(), any(), any())
+        coVerify(exactly = 1) {
+            profileRepository.saveProfile(
+                AuthRepository.OFFLINE_OWNER_ID,
+                "Malvin",
+                null
+            )
         }
         coVerify(exactly = 0) {
             profileRemoteRepository.saveProfile(any(), any(), any())
@@ -223,7 +276,8 @@ class ProfileUseCaseTest {
 
     @Test
     fun `deleteProfile clears local profile and remote avatar`() = runTest {
-        coEvery { authRepository.getCurrentUserId() } returns "user-1"
+        coEvery { authRepository.getDataOwnerId() } returns "user-1"
+        coEvery { authRepository.isSignedIn() } returns true
         coEvery { profileRepository.deleteProfile(any()) } just Runs
         coEvery {
             profileRemoteRepository.saveProfile(any(), any(), any())

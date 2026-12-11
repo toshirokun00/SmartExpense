@@ -30,7 +30,7 @@ class BillReminderWorker(
 ) : CoroutineWorker(appContext, params) {
 
     override suspend fun doWork(): Result {
-        val userId = authRepository.getCurrentUserId() ?: return Result.success()
+        val userId = authRepository.getDataOwnerId()
         val zone = ZoneId.systemDefault()
         val today = LocalDate.now(zone)
 

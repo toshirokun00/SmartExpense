@@ -5,7 +5,9 @@ import androidx.lifecycle.viewModelScope
 import com.smartexpense.settings.effect.SettingsEffect
 import com.smartexpense.settings.state.SettingsUiState
 import com.smartexpense.settings.intent.SettingsIntent
+import com.smartexpense.domain.repository.SyncEnqueuer
 import com.smartexpense.domain.usecase.AuthUseCase
+import com.smartexpense.domain.usecase.ScheduleSyncUseCase
 import com.smartexpense.domain.usecase.SettingsUseCase
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -19,7 +21,9 @@ import kotlin.coroutines.cancellation.CancellationException
 
 class SettingsViewModel(
     private val settingsUseCase: SettingsUseCase,
-    private val authUseCase: AuthUseCase
+    private val authUseCase: AuthUseCase,
+    private val scheduleSyncUseCase: ScheduleSyncUseCase,
+    private val syncEnqueuer: SyncEnqueuer
 ) : ViewModel() {
 
     val uiState: StateFlow<SettingsUiState> =
@@ -28,7 +32,9 @@ class SettingsViewModel(
                 SettingsUiState(
                     theme = settings.theme,
                     notificationsEnabled = settings.notificationsEnabled,
-                    budgetAlertThresholds = settings.budgetAlertThresholds
+                    budgetAlertThresholds = settings.budgetAlertThresholds,
+                    cloudBackupEnabled = settings.cloudBackupEnabled,
+                    isSignedIn = authUseCase.isSignedIn()
                 )
             }
             .catch { exception ->
@@ -71,6 +77,20 @@ class SettingsViewModel(
                     settingsUseCase.setBudgetAlertThresholds(
                         intent.thresholds
                     )
+                }
+            }
+            is SettingsIntent.CloudBackupChanged -> {
+                viewModelScope.launch {
+                    settingsUseCase.setCloudBackupEnabled(intent.enabled)
+                    if (intent.enabled) {
+                        // Resume where cloud backup left off, without waiting
+                        // for the next app launch.
+                        scheduleSyncUseCase()
+                    } else {
+                        // Drop queued uploads so nothing leaves the device
+                        // after the user turned syncing off.
+                        syncEnqueuer.cancel()
+                    }
                 }
             }
             is SettingsIntent.SignOut -> {

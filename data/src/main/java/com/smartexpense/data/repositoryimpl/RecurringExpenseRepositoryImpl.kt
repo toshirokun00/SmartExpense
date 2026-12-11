@@ -38,12 +38,7 @@ class RecurringExpenseRepositoryImpl(
 
     override fun getSchedules(): Flow<List<RecurringExpenseSchedule>> {
         return flow {
-            val userId = authRepository.getCurrentUserId()
-
-            if (userId == null) {
-                emit(emptyList())
-                return@flow
-            }
+            val userId = authRepository.getDataOwnerId()
 
             emitAll(
                 scheduleDao
@@ -58,7 +53,7 @@ class RecurringExpenseRepositoryImpl(
     override suspend fun getScheduleById(
         id: Long
     ): RecurringExpenseSchedule? {
-        val userId = authRepository.getCurrentUserId()
+        val userId = authRepository.getDataOwnerId()
             ?: return null
 
         val schedule = scheduleDao.getScheduleById(id)
@@ -223,7 +218,7 @@ class RecurringExpenseRepositoryImpl(
     }
 
     override suspend fun processDueSchedules(): Int {
-        val userId = authRepository.getCurrentUserId()
+        val userId = authRepository.getDataOwnerId()
             ?: return 0
 
         val today = LocalDate.now(clock)
@@ -262,10 +257,7 @@ class RecurringExpenseRepositoryImpl(
     }
 
     private suspend fun requireUserId(): String {
-        return authRepository.getCurrentUserId()
-            ?: throw IllegalStateException(
-                "Sign in to manage recurring expenses"
-            )
+        return authRepository.getDataOwnerId()
     }
 
     private fun normalize(

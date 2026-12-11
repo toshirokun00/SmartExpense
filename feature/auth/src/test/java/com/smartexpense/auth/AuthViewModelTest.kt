@@ -41,7 +41,7 @@ class AuthViewModelTest {
         testDispatcher = StandardTestDispatcher()
         Dispatchers.setMain(testDispatcher)
 
-        authUseCase = mockk()
+        authUseCase = mockk(relaxed = true)
         scheduleSyncUseCase = mockk(relaxed = true)
         viewModel = AuthViewModel(authUseCase, scheduleSyncUseCase)
     }
@@ -90,7 +90,7 @@ class AuthViewModelTest {
     fun `successful sign in emits navigate to home`() =
         runTest(testDispatcher) {
             coEvery {
-                authUseCase.signIn("user@example.com", "Password123")
+                authUseCase.signIn("user@example.com", "Password123", true)
             } returns Unit
 
             viewModel.effect.test {
@@ -114,7 +114,7 @@ class AuthViewModelTest {
             }
 
             coVerify(exactly = 1) {
-                authUseCase.signIn("user@example.com", "Password123")
+                authUseCase.signIn("user@example.com", "Password123", true)
             }
         }
 
@@ -122,7 +122,7 @@ class AuthViewModelTest {
     fun `successful sign in schedules a background sync`() =
         runTest(testDispatcher) {
             coEvery {
-                authUseCase.signIn("user@example.com", "Password123")
+                authUseCase.signIn("user@example.com", "Password123", true)
             } returns Unit
 
             viewModel.onIntent(AuthIntent.EmailChanged("user@example.com"))
@@ -138,7 +138,7 @@ class AuthViewModelTest {
     fun `failed sign in updates error message`() =
         runTest(testDispatcher) {
             coEvery {
-                authUseCase.signIn("user@example.com", "wrong")
+                authUseCase.signIn("user@example.com", "wrong", true)
             } throws IllegalArgumentException("Invalid credentials")
 
             viewModel.onIntent(
@@ -234,7 +234,7 @@ class AuthViewModelTest {
                 NO_INTERNET_MESSAGE,
                 offlineViewModel.uiState.value.errorMessage
             )
-            coVerify(exactly = 0) { authUseCase.signIn(any(), any()) }
+            coVerify(exactly = 0) { authUseCase.signIn(any(), any(), any()) }
         }
 
     @Test
@@ -264,7 +264,7 @@ class AuthViewModelTest {
     fun `network exception is mapped to no internet message`() =
         runTest(testDispatcher) {
             coEvery {
-                authUseCase.signIn(any(), any())
+                authUseCase.signIn(any(), any(), any())
             } throws UnknownHostException("Unable to resolve host")
 
             viewModel.onIntent(AuthIntent.SignIn)
@@ -280,7 +280,7 @@ class AuthViewModelTest {
     fun `repeating the same error creates a fresh message event`() =
         runTest(testDispatcher) {
             coEvery {
-                authUseCase.signIn(any(), any())
+                authUseCase.signIn(any(), any(), any())
             } throws IllegalArgumentException("Invalid credentials")
 
             viewModel.onIntent(AuthIntent.SignIn)
@@ -294,4 +294,118 @@ class AuthViewModelTest {
             assertTrue(viewModel.uiState.value.messageEventId > firstEventId)
         }
 
+
+    @Test
+    fun `sign in with local data asks how to handle it before authenticating`() =
+        runTest(testDispatcher) {
+            coEvery { authUseCase.requiresLocalDataDecision() } returns true
+
+            viewModel.onIntent(AuthIntent.EmailChanged("user@example.com"))
+            viewModel.onIntent(AuthIntent.PasswordChanged("Password123"))
+            viewModel.onIntent(AuthIntent.SignIn)
+            advanceUntilIdle()
+
+            assertTrue(viewModel.uiState.value.showLocalDataChoice)
+            assertFalse(viewModel.uiState.value.isLoading)
+            coVerify(exactly = 0) { authUseCase.signIn(any(), any(), any()) }
+        }
+
+    @Test
+    fun `keeping local data signs in with the merge flag`() =
+        runTest(testDispatcher) {
+            coEvery { authUseCase.requiresLocalDataDecision() } returns true
+            coEvery {
+                authUseCase.signIn("user@example.com", "Password123", true)
+            } returns Unit
+
+            viewModel.onIntent(AuthIntent.EmailChanged("user@example.com"))
+            viewModel.onIntent(AuthIntent.PasswordChanged("Password123"))
+            viewModel.onIntent(AuthIntent.SignIn)
+            advanceUntilIdle()
+
+            viewModel.effect.test {
+                viewModel.onIntent(AuthIntent.ChooseKeepLocalData)
+                advanceUntilIdle()
+
+                assertEquals(AuthEffect.NavigateToHome, awaitItem())
+                cancelAndIgnoreRemainingEvents()
+            }
+
+            assertFalse(viewModel.uiState.value.showLocalDataChoice)
+            coVerify(exactly = 1) {
+                authUseCase.signIn("user@example.com", "Password123", true)
+            }
+            coVerify(exactly = 1) { scheduleSyncUseCase() }
+        }
+
+    @Test
+    fun `using cloud data signs in with the replace flag`() =
+        runTest(testDispatcher) {
+            coEvery { authUseCase.requiresLocalDataDecision() } returns true
+            coEvery {
+                authUseCase.signIn("user@example.com", "Password123", false)
+            } returns Unit
+
+            viewModel.onIntent(AuthIntent.EmailChanged("user@example.com"))
+            viewModel.onIntent(AuthIntent.PasswordChanged("Password123"))
+            viewModel.onIntent(AuthIntent.SignIn)
+            advanceUntilIdle()
+
+            viewModel.effect.test {
+                viewModel.onIntent(AuthIntent.ChooseUseCloudData)
+                advanceUntilIdle()
+
+                assertEquals(AuthEffect.NavigateToHome, awaitItem())
+                cancelAndIgnoreRemainingEvents()
+            }
+
+            assertFalse(viewModel.uiState.value.showLocalDataChoice)
+            coVerify(exactly = 1) {
+                authUseCase.signIn("user@example.com", "Password123", false)
+            }
+        }
+
+    @Test
+    fun `cancelling the local data choice keeps the dialog closed`() =
+        runTest(testDispatcher) {
+            coEvery { authUseCase.requiresLocalDataDecision() } returns true
+
+            viewModel.onIntent(AuthIntent.SignIn)
+            advanceUntilIdle()
+            assertTrue(viewModel.uiState.value.showLocalDataChoice)
+
+            viewModel.onIntent(AuthIntent.CancelLocalDataChoice)
+
+            assertFalse(viewModel.uiState.value.showLocalDataChoice)
+            coVerify(exactly = 0) { authUseCase.signIn(any(), any(), any()) }
+        }
+
+    @Test
+    fun `continue offline enables offline mode and navigates home`() =
+        runTest(testDispatcher) {
+            coEvery { authUseCase.continueOffline() } returns Unit
+
+            viewModel.effect.test {
+                viewModel.onIntent(AuthIntent.ContinueOffline)
+                advanceUntilIdle()
+
+                assertEquals(AuthEffect.NavigateToHome, awaitItem())
+                cancelAndIgnoreRemainingEvents()
+            }
+
+            coVerify(exactly = 1) { authUseCase.continueOffline() }
+            assertFalse(viewModel.uiState.value.isLoading)
+        }
+
+    @Test
+    fun `setting sign up mode updates the state directly`() =
+        runTest(testDispatcher) {
+            viewModel.onIntent(AuthIntent.SetAuthMode(isSignUp = true))
+
+            assertTrue(viewModel.uiState.value.isSignUp)
+
+            viewModel.onIntent(AuthIntent.SetAuthMode(isSignUp = false))
+
+            assertFalse(viewModel.uiState.value.isSignUp)
+        }
 }

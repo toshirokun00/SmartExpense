@@ -4,6 +4,7 @@ import com.smartexpense.domain.model.UserProfile
 import com.smartexpense.domain.repository.AuthRepository
 import com.smartexpense.domain.repository.ProfileRepository
 import com.smartexpense.domain.repository.ProfileRemoteRepository
+import com.smartexpense.domain.repository.SettingsRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flow
@@ -14,7 +15,8 @@ import kotlin.random.Random
 class ProfileUseCase(
     private val profileRepository: ProfileRepository,
     private val authRepository: AuthRepository,
-    private val profileRemoteRepository: ProfileRemoteRepository
+    private val profileRemoteRepository: ProfileRemoteRepository,
+    private val settingsRepository: SettingsRepository
 ) {
 
     /**
@@ -23,27 +25,26 @@ class ProfileUseCase(
      * a fresh install / account switch.
      */
     suspend fun observeProfileForCurrentUser(): Flow<UserProfile?> {
-        val userId = authRepository.getCurrentUserId()
+        val ownerId = authRepository.getDataOwnerId()
+        val canSync = authRepository.isSignedIn() && cloudBackupEnabled()
 
         // Merge: subscribe to remote changes and upsert into local Room so
         // the local flow stays authoritative on subsequent emissions.
         val remoteFlow = profileRemoteRepository.usernameChanged
             .map { remote ->
-                userId?.let { uid ->
-                    profileRepository.saveProfile(
-                        userId = uid,
-                        username = remote.username.orEmpty(),
-                        avatarUri = remote.avatarUri
-                    )
+                if (canSync) {
+                    authRepository.getCurrentUserId()?.let { userId ->
+                        profileRepository.saveProfile(
+                            userId = userId,
+                            username = remote.username.orEmpty(),
+                            avatarUri = remote.avatarUri
+                        )
+                    }
                 }
                 remote
             }
 
-        val localFlow = if (userId != null) {
-            profileRepository.observeProfile(userId)
-        } else {
-            kotlinx.coroutines.flow.flowOf(null)
-        }
+        val localFlow = profileRepository.observeProfile(ownerId)
 
         return combine(localFlow, remoteFlow) { local, remote ->
             val localProfile = local?.let {
@@ -58,8 +59,8 @@ class ProfileUseCase(
                 local != null -> localProfile
                 // Fall back to remote when local is empty (e.g. after a fresh
                 // install where hydrateLocalFromRemote hasn't run yet).
-                remote != null -> UserProfile(
-                    userId = userId.orEmpty(),
+                canSync && remote != null -> UserProfile(
+                    userId = ownerId,
                     username = remote.username.orEmpty(),
                     avatarUri = remote.avatarUri
                 )
@@ -75,8 +76,8 @@ class ProfileUseCase(
      * or no profile exists yet.
      */
     suspend fun observeLocalProfileForCurrentUser(): com.smartexpense.domain.model.UserProfile? {
-        val userId = authRepository.getCurrentUserId() ?: return null
-        return profileRepository.observeProfile(userId).first()
+        val ownerId = authRepository.getDataOwnerId()
+        return profileRepository.observeProfile(ownerId).first()
     }
 
     /**
@@ -89,14 +90,18 @@ class ProfileUseCase(
      * after a successful upload).
      */
     suspend fun saveProfile(username: String, avatarUri: String?): String? {
-        val userId = authRepository.getCurrentUserId()
-            ?: return avatarUri
-        // 1) Persist locally so the UI reflects the change immediately.
+        val ownerId = authRepository.getDataOwnerId()
+        // 1) Persist locally so the UI reflects the change immediately, even
+        //    when the app is offline or cloud backup is disabled.
         profileRepository.saveProfile(
-            userId = userId,
+            userId = ownerId,
             username = username,
             avatarUri = avatarUri
         )
+
+        val userId = authRepository.getCurrentUserId() ?: return avatarUri
+        if (!cloudBackupEnabled()) return avatarUri
+
         // 2) Push to remote. Upload errors propagate to the caller so the UI
         //    can tell the user the avatar was not uploaded.
         val resolvedAvatar = profileRemoteRepository.saveProfile(
@@ -122,13 +127,13 @@ class ProfileUseCase(
      * placeholder, then the remote storage object and metadata are cleared.
      */
     suspend fun removeAvatar(username: String) {
-        val userId = authRepository.getCurrentUserId()
-            ?: return
+        val ownerId = authRepository.getDataOwnerId()
         profileRepository.saveProfile(
-            userId = userId,
+            userId = ownerId,
             username = username,
             avatarUri = null
         )
+        if (!authRepository.isSignedIn() || !cloudBackupEnabled()) return
         profileRemoteRepository.saveProfile(
             username = username.takeIf { it.isNotBlank() },
             avatarUri = null,
@@ -137,9 +142,9 @@ class ProfileUseCase(
     }
 
     suspend fun deleteProfile() {
-        val userId = authRepository.getCurrentUserId()
-            ?: return
-        profileRepository.deleteProfile(userId)
+        val ownerId = authRepository.getDataOwnerId()
+        profileRepository.deleteProfile(ownerId)
+        if (!authRepository.isSignedIn() || !cloudBackupEnabled()) return
         profileRemoteRepository.saveProfile(
             username = null,
             avatarUri = null,
@@ -157,6 +162,7 @@ class ProfileUseCase(
      */
     suspend fun ensureSpendoraId(): String? {
         authRepository.getCurrentUserId() ?: return null
+        if (!cloudBackupEnabled()) return null
 
         val existing = profileRemoteRepository.loadSpendoraId()
             ?.takeIf { it.startsWith(SPENDORA_ID_PREFIX, ignoreCase = true) }
@@ -174,12 +180,14 @@ class ProfileUseCase(
     /** Reads the email visibility preference saved on the remote account. */
     suspend fun loadEmailVisibility(): Boolean? {
         authRepository.getCurrentUserId() ?: return null
+        if (!cloudBackupEnabled()) return null
         return profileRemoteRepository.loadEmailVisibility()
     }
 
     /** Saves the email visibility preference so other devices can restore it. */
     suspend fun saveEmailVisibility(visible: Boolean) {
         authRepository.getCurrentUserId() ?: return
+        if (!cloudBackupEnabled()) return
         profileRemoteRepository.saveEmailVisibility(visible)
     }
 
@@ -193,6 +201,7 @@ class ProfileUseCase(
      */
     suspend fun hydrateLocalFromRemote() {
         val userId = authRepository.getCurrentUserId() ?: return
+        if (!cloudBackupEnabled()) return
         val remote = profileRemoteRepository.loadProfile()
         if (remote != null) {
             profileRepository.saveProfile(
@@ -206,6 +215,9 @@ class ProfileUseCase(
             profileRepository.deleteProfile(userId)
         }
     }
+
+    private suspend fun cloudBackupEnabled(): Boolean =
+        settingsRepository.getSettings().first().cloudBackupEnabled
 
     private companion object {
         const val SPENDORA_ID_PREFIX = "spendora"

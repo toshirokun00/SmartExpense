@@ -30,7 +30,8 @@ class ExpenseSyncWorkerFactoryTest {
             processRecurringExpensesUseCase =
                 processRecurringExpensesUseCase,
             billDao = mockk(relaxed = true),
-            authRepository = mockk(relaxed = true)
+            authRepository = mockk(relaxed = true),
+            settingsRepository = mockk(relaxed = true)
         )
     }
 

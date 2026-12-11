@@ -5,5 +5,9 @@ data class AppSettings(
     val notificationsEnabled: Boolean = true,
     val budgetAlertThresholds: Set<Int> = BudgetAlertThresholds.DEFAULT,
     val isEmailVisible: Boolean = true,
-    val spendoraId: String = ""
+    val spendoraId: String = "",
+    /** Persisted so an offline user is not sent back to the auth screen. */
+    val offlineModeEnabled: Boolean = false,
+    /** Signed-in users can pause cloud syncing and stay local-only. */
+    val cloudBackupEnabled: Boolean = true
 )

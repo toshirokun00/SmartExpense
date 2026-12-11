@@ -67,7 +67,8 @@ val dataModule = module {
             expenseRepository = get(),
             processRecurringExpensesUseCase = get(),
             billDao = get(),
-            authRepository = get()
+            authRepository = get(),
+            settingsRepository = get()
         )
     }
 

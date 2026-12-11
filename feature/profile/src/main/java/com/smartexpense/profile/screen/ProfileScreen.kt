@@ -49,6 +49,7 @@ fun ProfileScreen(
     onNavigateToSettings: () -> Unit,
     onNavigateToAbout: () -> Unit,
     onNavigateToSignIn: () -> Unit,
+    onNavigateToSignUp: () -> Unit,
     viewModel: ProfileViewModel = koinViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -95,8 +96,12 @@ fun ProfileScreen(
             item {
                 ModernHeader(
                     title = "Profile",
-                    subtitle = maskEmail(uiState.email, uiState.isEmailVisible)
-                        .takeIf { it.isNotBlank() } ?: "Manage your account",
+                    subtitle = if (!uiState.isSignedIn) {
+                        "Offline mode — your data stays on this device"
+                    } else {
+                        maskEmail(uiState.email, uiState.isEmailVisible)
+                            .takeIf { it.isNotBlank() } ?: "Manage your account"
+                    },
                     icon = Icons.Default.Person
                 )
             }
@@ -157,36 +162,48 @@ fun ProfileScreen(
 
                     LivelyInfoRow(
                         title = "Email Address",
-                        subtitle = maskEmail(uiState.email, uiState.isEmailVisible)
-                            .takeIf { it.isNotBlank() } ?: "Not signed in",
+                        subtitle = if (uiState.isSignedIn) {
+                            maskEmail(uiState.email, uiState.isEmailVisible)
+                                .takeIf { it.isNotBlank() } ?: "Not signed in"
+                        } else {
+                            "Sign in to add email address"
+                        },
                         icon = Icons.Default.Email,
                         accent = LivelyBlue,
                         accentEnd = LivelyCyan,
-                        onClick = null,
-                        trailing = {
-                            IconButton(
-                                onClick = {
-                                    viewModel.onIntent(
-                                        ProfileIntent.EmailVisibilityChanged(
-                                            !uiState.isEmailVisible
+                        onClick = if (uiState.isSignedIn) {
+                            null
+                        } else {
+                            onNavigateToSignUp
+                        },
+                        trailing = if (uiState.isSignedIn) {
+                            {
+                                IconButton(
+                                    onClick = {
+                                        viewModel.onIntent(
+                                            ProfileIntent.EmailVisibilityChanged(
+                                                !uiState.isEmailVisible
+                                            )
                                         )
+                                    }
+                                ) {
+                                    Icon(
+                                        imageVector = if (uiState.isEmailVisible) {
+                                            Icons.Default.Visibility
+                                        } else {
+                                            Icons.Default.VisibilityOff
+                                        },
+                                        contentDescription = if (uiState.isEmailVisible) {
+                                            "Hide email"
+                                        } else {
+                                            "Show email"
+                                        },
+                                        tint = LivelyBlue
                                     )
                                 }
-                            ) {
-                                Icon(
-                                    imageVector = if (uiState.isEmailVisible) {
-                                        Icons.Default.Visibility
-                                    } else {
-                                        Icons.Default.VisibilityOff
-                                    },
-                                    contentDescription = if (uiState.isEmailVisible) {
-                                        "Hide email"
-                                    } else {
-                                        "Show email"
-                                    },
-                                    tint = LivelyBlue
-                                )
                             }
+                        } else {
+                            null
                         }
                     )
                 }
@@ -270,25 +287,55 @@ fun ProfileScreen(
                 }
             }
 
-            // ── Sign out ────────────────────────────────────────────────
-            item {
-                Spacer(Modifier.height(24.dp))
+            // ── Cloud backup (offline users) ────────────────────────────
+            if (!uiState.isSignedIn) {
+                item {
+                    ModernSectionHeader(
+                        title = "Cloud Backup",
+                        modifier = Modifier.padding(top = 24.dp, bottom = 12.dp)
+                    )
 
-                LivelySectionCard(
-                    accent = LivelyRose,
-                    accentEnd = Color(0xFF1E3A8A),
-                    title = "Session",
-                    subtitle = "Log out of this device",
-                    icon = Icons.Default.Logout,
-                    modifier = Modifier.padding(horizontal = 16.dp)
-                ) {
-                    LivelyGradientButton(
-                        text = "Sign Out",
+                    LivelySectionCard(
+                        accent = LivelyGreen,
+                        accentEnd = LivelyTeal,
+                        title = "Back up your data",
+                        subtitle = "Sign in or create an account to save your " +
+                            "expenses online and restore them on another device.",
+                        icon = Icons.Default.CloudOff,
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    ) {
+                        LivelyGradientButton(
+                            text = "Sign in to back up",
+                            accent = LivelyGreen,
+                            accentEnd = LivelyTeal,
+                            icon = Icons.Default.CloudUpload,
+                            onClick = onNavigateToSignIn
+                        )
+                    }
+                }
+            }
+
+            // ── Sign out ────────────────────────────────────────────────
+            if (uiState.isSignedIn) {
+                item {
+                    Spacer(Modifier.height(24.dp))
+
+                    LivelySectionCard(
                         accent = LivelyRose,
                         accentEnd = Color(0xFF1E3A8A),
+                        title = "Session",
+                        subtitle = "Log out of this device",
                         icon = Icons.Default.Logout,
-                        onClick = { showSignOutDialog = true }
-                    )
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    ) {
+                        LivelyGradientButton(
+                            text = "Sign Out",
+                            accent = LivelyRose,
+                            accentEnd = Color(0xFF1E3A8A),
+                            icon = Icons.Default.Logout,
+                            onClick = { showSignOutDialog = true }
+                        )
+                    }
                 }
             }
         }
@@ -502,7 +549,7 @@ private fun SignOutConfirmDialog(
 ) {
     LivelyConfirmDialog(
         title = "Sign out of Spendora?",
-        message = "Your data stays safe — you can sign back in anytime.",
+        message = "Your cloud backup stays safe — you can sign back in anytime.",
         icon = Icons.Default.Logout,
         accent = LivelyIndigo,
         accentEnd = LivelyPink,
@@ -515,8 +562,9 @@ private fun SignOutConfirmDialog(
         confirmAccentEnd = LivelyIndigo,
         content = {
             LivelyDialogNote(
-                text = "You'll need to sign in again to access your " +
-                    "expenses and reports.",
+                text = "The local copy on this device is removed so the next " +
+                    "person cannot see it. Signing back in restores your data " +
+                    "from the cloud.",
                 accent = LivelyIndigo,
                 icon = Icons.Default.Lock
             )

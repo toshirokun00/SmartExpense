@@ -2,6 +2,7 @@ package com.smartexpense.domain
 
 import com.smartexpense.domain.repository.AccountDataManager
 import com.smartexpense.domain.repository.AuthRepository
+import com.smartexpense.domain.repository.SettingsRepository
 import com.smartexpense.domain.usecase.AuthUseCase
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -17,13 +18,19 @@ class AuthUseCaseTest {
 
     private lateinit var authRepository: AuthRepository
     private lateinit var accountDataManager: AccountDataManager
+    private lateinit var settingsRepository: SettingsRepository
     private lateinit var authUseCase: AuthUseCase
 
     @Before
     fun setUp() {
         authRepository = mockk(relaxed = true)
         accountDataManager = mockk(relaxed = true)
-        authUseCase = AuthUseCase(authRepository, accountDataManager)
+        settingsRepository = mockk(relaxed = true)
+        authUseCase = AuthUseCase(
+            authRepository,
+            accountDataManager,
+            settingsRepository
+        )
     }
 
     @Test
@@ -35,7 +42,10 @@ class AuthUseCaseTest {
         authUseCase.signIn("user@example.com", "password123")
 
         coVerify(exactly = 1) {
-            accountDataManager.onUserAuthenticated("user-123")
+            accountDataManager.onUserAuthenticated(
+                userId = "user-123",
+                keepLocalData = true
+            )
         }
     }
 
@@ -48,7 +58,10 @@ class AuthUseCaseTest {
         authUseCase.signUp("user@example.com", "password123")
 
         coVerify(exactly = 1) {
-            accountDataManager.onUserAuthenticated("user-456")
+            accountDataManager.onUserAuthenticated(
+                userId = "user-456",
+                keepLocalData = true
+            )
         }
     }
 
@@ -61,7 +74,7 @@ class AuthUseCaseTest {
         authUseCase.signUp("user@example.com", "password123")
 
         coVerify(exactly = 0) {
-            accountDataManager.onUserAuthenticated(any())
+            accountDataManager.onUserAuthenticated(any(), any())
         }
     }
 
@@ -163,5 +176,71 @@ class AuthUseCaseTest {
         } returns null
 
         assertNull(authUseCase.getCurrentUserId())
+    }
+
+    @Test
+    fun continueOfflinePersistsOfflineMode() = runTest {
+        authUseCase.continueOffline()
+
+        coVerify(exactly = 1) {
+            settingsRepository.setOfflineModeEnabled(true)
+        }
+        coVerify(exactly = 0) {
+            authRepository.signIn(any(), any())
+            accountDataManager.onUserAuthenticated(any(), any())
+        }
+    }
+
+    @Test
+    fun requiresLocalDataDecisionIsFalseWhenSignedIn() = runTest {
+        coEvery { authRepository.isSignedIn() } returns true
+        coEvery { accountDataManager.hasLocalData() } returns true
+
+        assertEquals(false, authUseCase.requiresLocalDataDecision())
+    }
+
+    @Test
+    fun requiresLocalDataDecisionIsTrueForOfflineData() = runTest {
+        coEvery { authRepository.isSignedIn() } returns false
+        coEvery { accountDataManager.hasLocalData() } returns true
+
+        assertEquals(true, authUseCase.requiresLocalDataDecision())
+    }
+
+    @Test
+    fun requiresLocalDataDecisionIsFalseWithoutLocalData() = runTest {
+        coEvery { authRepository.isSignedIn() } returns false
+        coEvery { accountDataManager.hasLocalData() } returns false
+
+        assertEquals(false, authUseCase.requiresLocalDataDecision())
+    }
+
+    @Test
+    fun signInCanReplaceLocalDataWithCloudCopy() = runTest {
+        coEvery { authRepository.getCurrentUserId() } returns "user-123"
+
+        authUseCase.signIn(
+            email = "user@example.com",
+            password = "password123",
+            keepLocalData = false
+        )
+
+        coVerify(exactly = 1) {
+            accountDataManager.onUserAuthenticated(
+                userId = "user-123",
+                keepLocalData = false
+            )
+        }
+    }
+
+    @Test
+    fun signOutClearsLocalAccountAndLeavesOfflineMode() = runTest {
+        authUseCase.signOut()
+
+        coVerify(exactly = 1) {
+            authRepository.signOut()
+            accountDataManager.onSignedOut()
+            settingsRepository.setOfflineModeEnabled(false)
+        }
     }
 }

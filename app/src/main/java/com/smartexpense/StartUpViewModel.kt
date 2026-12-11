@@ -7,9 +7,11 @@ import com.smartexpense.navigation.AuthRoute
 import com.smartexpense.navigation.DashboardRoute
 import com.smartexpense.domain.usecase.AuthUseCase
 import com.smartexpense.domain.usecase.ScheduleSyncUseCase
+import com.smartexpense.domain.usecase.SettingsUseCase
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -17,7 +19,8 @@ import kotlin.time.Duration.Companion.milliseconds
 
 class StartupViewModel(
     private val authUseCase: AuthUseCase,
-    private val scheduleSyncUseCase: ScheduleSyncUseCase
+    private val scheduleSyncUseCase: ScheduleSyncUseCase,
+    private val settingsUseCase: SettingsUseCase
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(StartupUiState())
@@ -35,12 +38,17 @@ class StartupViewModel(
                 val userId = withTimeoutOrNull(5_000L.milliseconds) {
                     authUseCase.getCurrentUserId()
                 }
+                val offlineMode = withTimeoutOrNull(2_000L.milliseconds) {
+                    settingsUseCase.getSettings().first().offlineModeEnabled
+                } ?: false
 
-                val destination = if (userId != null) {
-                    scheduleSyncUseCase()
+                val destination = if (userId != null || offlineMode) {
+                    if (userId != null) {
+                        scheduleSyncUseCase()
+                    }
                     DashboardRoute
                 } else {
-                    AuthRoute
+                    AuthRoute()
                 }
 
                 Log.d(
@@ -66,7 +74,7 @@ class StartupViewModel(
                 _uiState.update {
                     it.copy(
                         isLoading = false,
-                        startDestination = AuthRoute
+                        startDestination = AuthRoute()
                     )
                 }
             }

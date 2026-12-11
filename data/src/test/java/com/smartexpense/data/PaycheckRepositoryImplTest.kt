@@ -126,15 +126,26 @@ class PaycheckRepositoryImplTest {
     }
 
     @Test
-    fun `paychecks are empty when signed out`() = runTest {
-        coEvery { authRepository.getCurrentUserId() } returns null
+    fun `paychecks use the offline owner when signed out`() = runTest {
+        coEvery {
+            authRepository.getDataOwnerId()
+        } returns AuthRepository.OFFLINE_OWNER_ID
+        coEvery {
+            paycheckDao.getPaychecksForUser(AuthRepository.OFFLINE_OWNER_ID)
+        } returns flowOf(emptyList())
+        coEvery {
+            paycheckBillDao.getAssignmentsForUser(AuthRepository.OFFLINE_OWNER_ID)
+        } returns flowOf(emptyList())
 
         assertTrue(repository.getPaychecks().first().isEmpty())
+        coVerify(exactly = 1) {
+            paycheckDao.getPaychecksForUser(AuthRepository.OFFLINE_OWNER_ID)
+        }
     }
 
     @Test
     fun `add inserts the paycheck and its bill assignments`() = runTest {
-        coEvery { authRepository.getCurrentUserId() } returns "user-1"
+        coEvery { authRepository.getDataOwnerId() } returns "user-1"
         coEvery { billDao.getBillById(1L) } returns bill(1L, "bill-1")
         coEvery { billDao.getBillById(2L) } returns bill(2L, "bill-2")
 
@@ -181,7 +192,7 @@ class PaycheckRepositoryImplTest {
 
     @Test
     fun `add ignores bills owned by another user`() = runTest {
-        coEvery { authRepository.getCurrentUserId() } returns "user-1"
+        coEvery { authRepository.getDataOwnerId() } returns "user-1"
         coEvery { billDao.getBillById(1L) } returns bill(1L, "bill-1")
             .copy(userId = "user-2")
 
@@ -198,7 +209,7 @@ class PaycheckRepositoryImplTest {
 
     @Test
     fun `update keeps the existing assignment client ids`() = runTest {
-        coEvery { authRepository.getCurrentUserId() } returns "user-1"
+        coEvery { authRepository.getDataOwnerId() } returns "user-1"
         coEvery { paycheckDao.getPaycheckById(5L) } returns paycheckEntity()
         coEvery { paycheckBillDao.getAssignmentsForPaycheck(5L) } returns listOf(
             PaycheckBillEntity(
@@ -251,7 +262,7 @@ class PaycheckRepositoryImplTest {
 
     @Test
     fun `delete queues a remote deletion and removes local rows`() = runTest {
-        coEvery { authRepository.getCurrentUserId() } returns "user-1"
+        coEvery { authRepository.getDataOwnerId() } returns "user-1"
         coEvery { paycheckDao.getPaycheckById(5L) } returns paycheckEntity()
 
         repository.deletePaycheck(5L)
@@ -343,7 +354,7 @@ class PaycheckRepositoryImplTest {
 
     @Test
     fun `recurring schedule materializes every cutoff for the planning horizon`() = runTest {
-        coEvery { authRepository.getCurrentUserId() } returns "user-1"
+        coEvery { authRepository.getDataOwnerId() } returns "user-1"
         coEvery { paycheckScheduleDao.insertScheduleIgnoringDuplicate(any()) } returns 7L
         val captured = mutableListOf<PaycheckEntity>()
         coEvery {
@@ -391,7 +402,7 @@ class PaycheckRepositoryImplTest {
 
     @Test
     fun `recurring schedule assigns the form selection to the first cutoff only`() = runTest {
-        coEvery { authRepository.getCurrentUserId() } returns "user-1"
+        coEvery { authRepository.getDataOwnerId() } returns "user-1"
         coEvery { paycheckScheduleDao.insertScheduleIgnoringDuplicate(any()) } returns 7L
         coEvery { paycheckDao.insertPaycheckIgnoringDuplicate(any()) } returns 1L
         coEvery { billDao.getBillById(1L) } returns bill(1L, "bill-1")
@@ -439,7 +450,7 @@ class PaycheckRepositoryImplTest {
     @Test
     fun `later cutoffs of a new schedule start without bill assignments`() =
         runTest {
-            coEvery { authRepository.getCurrentUserId() } returns "user-1"
+            coEvery { authRepository.getDataOwnerId() } returns "user-1"
             coEvery { paycheckScheduleDao.insertScheduleIgnoringDuplicate(any()) } returns 7L
             var nextPaycheckId = 100L
             coEvery { paycheckDao.insertPaycheckIgnoringDuplicate(any()) } answers {
@@ -498,7 +509,7 @@ class PaycheckRepositoryImplTest {
     @Test
     fun `updating a cutoff leaves later cutoffs of the same schedule unchanged`() =
         runTest {
-            coEvery { authRepository.getCurrentUserId() } returns "user-1"
+            coEvery { authRepository.getDataOwnerId() } returns "user-1"
             coEvery { paycheckDao.getPaycheckById(5L) } returns paycheckEntity().copy(
                 scheduleClientId = "schedule-1",
                 payDate = dateMillis(2026, 11, 15),
@@ -532,7 +543,7 @@ class PaycheckRepositoryImplTest {
 
     @Test
     fun `recurring schedule does not materialize occurrences after its end date`() = runTest {
-        coEvery { authRepository.getCurrentUserId() } returns "user-1"
+        coEvery { authRepository.getDataOwnerId() } returns "user-1"
         coEvery { paycheckScheduleDao.insertScheduleIgnoringDuplicate(any()) } returns 7L
         val captured = mutableListOf<PaycheckEntity>()
         coEvery {
@@ -559,7 +570,7 @@ class PaycheckRepositoryImplTest {
 
     @Test
     fun `adding a schedule with an existing client id reuses the stored row`() = runTest {
-        coEvery { authRepository.getCurrentUserId() } returns "user-1"
+        coEvery { authRepository.getDataOwnerId() } returns "user-1"
         coEvery { paycheckScheduleDao.insertScheduleIgnoringDuplicate(any()) } returns -1L
         coEvery { paycheckScheduleDao.getScheduleByClientId("schedule-1") } returns
             scheduleEntity()
@@ -578,7 +589,7 @@ class PaycheckRepositoryImplTest {
 
     @Test
     fun `stop repeating keeps the stop cutoff and removes later paychecks`() = runTest {
-        coEvery { authRepository.getCurrentUserId() } returns "user-1"
+        coEvery { authRepository.getDataOwnerId() } returns "user-1"
         coEvery { paycheckScheduleDao.getScheduleByClientId("schedule-1") } returns
             scheduleEntity()
         coEvery { paycheckDao.getPaychecksForSchedule("schedule-1") } returns listOf(
@@ -651,7 +662,7 @@ class PaycheckRepositoryImplTest {
 
     @Test
     fun `stopping an already inactive schedule still removes later paychecks`() = runTest {
-        coEvery { authRepository.getCurrentUserId() } returns "user-1"
+        coEvery { authRepository.getDataOwnerId() } returns "user-1"
         coEvery { paycheckScheduleDao.getScheduleByClientId("schedule-1") } returns
             scheduleEntity(isActive = false)
         coEvery { paycheckDao.getPaychecksForSchedule("schedule-1") } returns listOf(
@@ -727,7 +738,7 @@ class PaycheckRepositoryImplTest {
 
     @Test
     fun `ensuring a browsed month creates only that month's cutoffs`() = runTest {
-        coEvery { authRepository.getCurrentUserId() } returns "user-1"
+        coEvery { authRepository.getDataOwnerId() } returns "user-1"
         coEvery { paycheckScheduleDao.getActiveSchedulesForUser("user-1") } returns
             listOf(scheduleEntity())
         coEvery { paycheckDao.insertPaycheckIgnoringDuplicate(any()) } returns 10L
@@ -744,7 +755,7 @@ class PaycheckRepositoryImplTest {
 
     @Test
     fun `ensuring a month keeps paychecks the user added by hand`() = runTest {
-        coEvery { authRepository.getCurrentUserId() } returns "user-1"
+        coEvery { authRepository.getDataOwnerId() } returns "user-1"
         coEvery { paycheckScheduleDao.getActiveSchedulesForUser("user-1") } returns
             listOf(scheduleEntity())
         coEvery { paycheckDao.getOneOffPayDates("user-1") } returns
@@ -869,7 +880,7 @@ class PaycheckRepositoryImplTest {
     @Test
     fun `deleting a recurring occurrence deletes every paycheck of its schedule`() =
         runTest {
-            coEvery { authRepository.getCurrentUserId() } returns "user-1"
+            coEvery { authRepository.getDataOwnerId() } returns "user-1"
             coEvery { paycheckDao.getPaycheckById(6L) } returns paycheckEntity(
                 id = 6L,
                 clientId = "pc-nov-15"
@@ -926,7 +937,7 @@ class PaycheckRepositoryImplTest {
     @Test
     fun `deleting an occurrence of a stopped schedule still skips its paychecks`() =
         runTest {
-            coEvery { authRepository.getCurrentUserId() } returns "user-1"
+            coEvery { authRepository.getDataOwnerId() } returns "user-1"
             coEvery { paycheckDao.getPaycheckById(6L) } returns paycheckEntity(
                 id = 6L,
                 clientId = "pc-nov-15"
@@ -994,7 +1005,7 @@ class PaycheckRepositoryImplTest {
 
     @Test
     fun `getPaychecks combines paychecks with their assigned bill ids`() = runTest {
-        coEvery { authRepository.getCurrentUserId() } returns "user-1"
+        coEvery { authRepository.getDataOwnerId() } returns "user-1"
         coEvery { paycheckDao.getPaychecksForUser("user-1") } returns flowOf(
             listOf(paycheckEntity())
         )

@@ -17,6 +17,6 @@ val mainModule  = module {
 
     }
     viewModel {
-        StartupViewModel(get(), get())
+        StartupViewModel(get(), get(), get())
     }
 }

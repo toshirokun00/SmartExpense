@@ -17,4 +17,7 @@ interface SyncEnqueuer {
     fun enqueueAfterCurrent() {
         enqueue()
     }
+
+    /** Drops queued sync work, e.g. when cloud backup is turned off. */
+    fun cancel() = Unit
 }

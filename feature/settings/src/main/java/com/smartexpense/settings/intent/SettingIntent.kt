@@ -16,5 +16,9 @@ sealed interface SettingsIntent {
         val thresholds: Set<Int>
     ) : SettingsIntent
 
+    data class CloudBackupChanged(
+        val enabled: Boolean
+    ) : SettingsIntent
+
     data object SignOut : SettingsIntent
 }

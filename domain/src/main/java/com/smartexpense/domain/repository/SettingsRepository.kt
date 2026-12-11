@@ -17,4 +17,8 @@ interface SettingsRepository {
     suspend fun setEmailVisible(visible: Boolean)
 
     suspend fun setSpendoraId(spendoraId: String)
+
+    suspend fun setOfflineModeEnabled(enabled: Boolean)
+
+    suspend fun setCloudBackupEnabled(enabled: Boolean)
 }

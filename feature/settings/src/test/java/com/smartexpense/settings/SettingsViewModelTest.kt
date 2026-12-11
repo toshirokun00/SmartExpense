@@ -6,7 +6,9 @@ import com.smartexpense.settings.intent.SettingsIntent
 import com.smartexpense.settings.viewmodel.SettingsViewModel
 import com.smartexpense.domain.model.AppSettings
 import com.smartexpense.domain.model.AppTheme
+import com.smartexpense.domain.repository.SyncEnqueuer
 import com.smartexpense.domain.usecase.AuthUseCase
+import com.smartexpense.domain.usecase.ScheduleSyncUseCase
 import com.smartexpense.domain.usecase.SettingsUseCase
 import com.smartexpense.test.MainDispatcherRule
 import io.mockk.coEvery
@@ -33,12 +35,18 @@ class SettingsViewModelTest {
 
     private lateinit var settingsUseCase: SettingsUseCase
     private lateinit var authUseCase: AuthUseCase
+    private lateinit var scheduleSyncUseCase: ScheduleSyncUseCase
+    private lateinit var syncEnqueuer: SyncEnqueuer
     private lateinit var viewModel: SettingsViewModel
 
     @Before
     fun setup() {
         settingsUseCase = mockk()
         authUseCase = mockk()
+        scheduleSyncUseCase = mockk(relaxed = true)
+        syncEnqueuer = mockk(relaxed = true)
+
+        coEvery { authUseCase.isSignedIn() } returns false
 
         every {
             settingsUseCase.getSettings()
@@ -62,11 +70,20 @@ class SettingsViewModelTest {
         } returns Unit
 
         coEvery {
+            settingsUseCase.setCloudBackupEnabled(any())
+        } returns Unit
+
+        coEvery {
             authUseCase.signOut()
         } returns Unit
 
 
-        viewModel = SettingsViewModel(settingsUseCase, authUseCase)
+        viewModel = SettingsViewModel(
+            settingsUseCase,
+            authUseCase,
+            scheduleSyncUseCase,
+            syncEnqueuer
+        )
     }
 
 
@@ -157,7 +174,12 @@ class SettingsViewModelTest {
             )
         )
 
-        viewModel = SettingsViewModel(settingsUseCase, authUseCase)
+        viewModel = SettingsViewModel(
+            settingsUseCase,
+            authUseCase,
+            scheduleSyncUseCase,
+            syncEnqueuer
+        )
 
         viewModel.uiState.test {
             awaitItem()
@@ -178,7 +200,12 @@ class SettingsViewModelTest {
             throw IllegalStateException("Unable to load settings")
         }
 
-        viewModel = SettingsViewModel(settingsUseCase, authUseCase)
+        viewModel = SettingsViewModel(
+            settingsUseCase,
+            authUseCase,
+            scheduleSyncUseCase,
+            syncEnqueuer
+        )
 
         viewModel.uiState.test {
             // Initial state: isLoading = true
@@ -237,5 +264,28 @@ class SettingsViewModelTest {
         }
     }
 
+    @Test
+    fun turningCloudBackupOnPersistsAndSchedulesSync() = runTest {
+        viewModel.onIntent(SettingsIntent.CloudBackupChanged(true))
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) {
+            settingsUseCase.setCloudBackupEnabled(true)
+            scheduleSyncUseCase()
+        }
+        coVerify(exactly = 0) { syncEnqueuer.cancel() }
+    }
+
+    @Test
+    fun turningCloudBackupOffPersistsAndCancelsQueuedSync() = runTest {
+        viewModel.onIntent(SettingsIntent.CloudBackupChanged(false))
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) {
+            settingsUseCase.setCloudBackupEnabled(false)
+            syncEnqueuer.cancel()
+        }
+        coVerify(exactly = 0) { scheduleSyncUseCase() }
+    }
 
 }

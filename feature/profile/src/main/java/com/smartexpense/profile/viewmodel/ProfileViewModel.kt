@@ -156,14 +156,17 @@ class ProfileViewModel(
                 // install picks up the user's previously-set nickname. Bound
                 // it with a timeout so a slow/unreachable network can't leave
                 // the screen stuck on the loading state.
-                var remoteUnavailable = false
-                try {
-                    withTimeout(HYDRATE_TIMEOUT_MS.milliseconds) {
-                        profileUseCase.hydrateLocalFromRemote()
+                val signedIn = authUseCase.isSignedIn()
+                var remoteUnavailable = !signedIn
+                if (signedIn) {
+                    try {
+                        withTimeout(HYDRATE_TIMEOUT_MS.milliseconds) {
+                            profileUseCase.hydrateLocalFromRemote()
+                        }
+                    } catch (_: Exception) {
+                        // Remote unavailable — fall back to local data below.
+                        remoteUnavailable = true
                     }
-                } catch (_: Exception) {
-                    // Remote unavailable — fall back to local data below.
-                    remoteUnavailable = true
                 }
 
                 val settings = settingsUseCase.getSettings().first()
@@ -203,6 +206,7 @@ class ProfileViewModel(
                     avatarUri = profile?.avatarUri,
                     email = details?.email.orEmpty(),
                     isEmailVisible = isEmailVisible,
+                    isSignedIn = signedIn,
                     isLoading = false
                 )
             } catch (exception: Exception) {

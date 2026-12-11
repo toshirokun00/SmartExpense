@@ -8,6 +8,8 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BrightnessAuto
+import androidx.compose.material.icons.filled.CloudDone
+import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.NotificationsActive
@@ -151,6 +153,53 @@ fun SettingsScreen(
                             )
                         }
                     )
+                }
+            }
+
+            item {
+                ModernSectionHeader(title = "Cloud Backup")
+            }
+
+            item {
+                LivelySectionCard(
+                    accent = LivelyGreen,
+                    accentEnd = LivelyTeal
+                ) {
+                    if (uiState.isSignedIn) {
+                        LivelyToggleRow(
+                            title = "Cloud backup",
+                            subtitle = if (uiState.cloudBackupEnabled) {
+                                "Your changes are saved to your account"
+                            } else {
+                                "Paused — data stays on this device only"
+                            },
+                            icon = if (uiState.cloudBackupEnabled) {
+                                Icons.Default.CloudDone
+                            } else {
+                                Icons.Default.CloudOff
+                            },
+                            accent = LivelyGreen,
+                            accentEnd = LivelyTeal,
+                            checked = uiState.cloudBackupEnabled,
+                            onCheckedChange = { enabled ->
+                                viewModel.onIntent(
+                                    SettingsIntent.CloudBackupChanged(enabled)
+                                )
+                            }
+                        )
+                    } else {
+                        LivelyToggleRow(
+                            title = "Cloud backup",
+                            subtitle = "Sign in to back up your data and " +
+                                "restore it on another device",
+                            icon = Icons.Default.CloudOff,
+                            accent = LivelyGreen,
+                            accentEnd = LivelyTeal,
+                            checked = false,
+                            enabled = false,
+                            onCheckedChange = {}
+                        )
+                    }
                 }
             }
 

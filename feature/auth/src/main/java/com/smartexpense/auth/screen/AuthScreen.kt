@@ -32,6 +32,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.CloudDownload
+import androidx.compose.material.icons.filled.CloudOff
+import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Login
@@ -66,7 +70,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.smartexpense.auth.effect.AuthEffect
 import com.smartexpense.auth.intent.AuthIntent
 import com.smartexpense.auth.viewmodel.AuthViewModel
+import com.smartexpense.designsystems.LivelyDialog
+import com.smartexpense.designsystems.LivelyDialogNote
+import com.smartexpense.designsystems.LivelyGradientButton
+import com.smartexpense.designsystems.LivelyGreen
+import com.smartexpense.designsystems.LivelyIndigo
+import com.smartexpense.designsystems.LivelyRose
 import com.smartexpense.designsystems.LivelyToast
+import com.smartexpense.designsystems.LivelyViolet
 import kotlinx.coroutines.delay
 import org.koin.androidx.compose.koinViewModel
 
@@ -76,9 +87,17 @@ fun AuthScreen(
     onNavigateToHome: () -> Unit,
     onNavigateToEmailConfirmation: () -> Unit,
     modifier: Modifier = Modifier,
-    logoRes: Int? = null
+    logoRes: Int? = null,
+    /** Opens the screen on the sign-up tab, for flows that need a new account. */
+    startSignUp: Boolean = false
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+
+    LaunchedEffect(startSignUp) {
+        if (startSignUp) {
+            viewModel.onIntent(AuthIntent.SetAuthMode(isSignUp = true))
+        }
+    }
 
     LaunchedEffect(viewModel) {
         viewModel.effect.collect { effect ->
@@ -188,9 +207,9 @@ fun AuthScreen(
                     ) { isSignUp ->
                         Text(
                             text = if (isSignUp) {
-                                "Create your account and start tracking"
+                                "Create an account to back up your data"
                             } else {
-                                "Sign in to manage your expenses"
+                                "Sign in to back up your expenses"
                             },
                             style = MaterialTheme.typography.bodyMedium,
                             color = Color.White.copy(alpha = 0.85f),
@@ -380,6 +399,49 @@ fun AuthScreen(
                 }
             }
 
+            // ── Offline mode ───────────────────────────────────────────────
+            Spacer(modifier = Modifier.height(16.dp))
+
+            OutlinedButton(
+                onClick = { viewModel.onIntent(AuthIntent.ContinueOffline) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp)
+                    .height(52.dp)
+                    .testTag("continueOfflineButton"),
+                shape = RoundedCornerShape(16.dp),
+                enabled = !state.isLoading,
+                border = androidx.compose.foundation.BorderStroke(
+                    1.dp,
+                    MaterialTheme.colorScheme.outlineVariant
+                )
+            ) {
+                Icon(
+                    imageVector = Icons.Default.CloudOff,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "Continue offline",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Medium
+                )
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Text(
+                text = "Use Spendora without an account. Your data stays on " +
+                    "this device until you sign in or create an account.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 32.dp)
+            )
+
             Spacer(modifier = Modifier.height(40.dp))
         }
 
@@ -417,11 +479,102 @@ fun AuthScreen(
             }
         }
 
+        if (state.showLocalDataChoice) {
+            LocalDataChoiceDialog(
+                onKeepLocalData = {
+                    viewModel.onIntent(AuthIntent.ChooseKeepLocalData)
+                },
+                onUseCloudData = {
+                    viewModel.onIntent(AuthIntent.ChooseUseCloudData)
+                },
+                onDismiss = {
+                    viewModel.onIntent(AuthIntent.CancelLocalDataChoice)
+                }
+            )
+        }
+
         AuthLoadingOverlay(
             isLoading = state.isLoading,
             isSignUp = state.isSignUp,
             logoRes = logoRes
         )
+    }
+}
+
+/**
+ * Asks once whether the offline rows created on this device should become
+ * part of the account that is signing in, or be replaced by the account's
+ * existing cloud copy. Neither option is chosen automatically.
+ */
+@Composable
+private fun LocalDataChoiceDialog(
+    onKeepLocalData: () -> Unit,
+    onUseCloudData: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    LivelyDialog(
+        title = "Keep your offline data?",
+        subtitle = "This device already has expenses, budgets and bills " +
+            "saved without an account.",
+        icon = Icons.Default.CloudUpload,
+        accent = LivelyIndigo,
+        accentEnd = LivelyViolet,
+        onDismiss = onDismiss
+    ) {
+        LivelyDialogNote(
+            text = "Keep and upload this device's data into your account, " +
+                "or replace it with the data already saved in the cloud.",
+            accent = LivelyGreen,
+            icon = Icons.Default.CloudOff
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        LivelyGradientButton(
+            text = "Keep and upload device data",
+            accent = LivelyIndigo,
+            accentEnd = LivelyViolet,
+            icon = Icons.Default.CloudUpload,
+            onClick = onKeepLocalData
+        )
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        OutlinedButton(
+            onClick = onUseCloudData,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(50.dp),
+            shape = RoundedCornerShape(16.dp),
+            border = androidx.compose.foundation.BorderStroke(
+                1.dp,
+                MaterialTheme.colorScheme.outlineVariant
+            )
+        ) {
+            Icon(
+                imageVector = Icons.Default.CloudDownload,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = "Use my cloud data",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Medium
+            )
+        }
+
+        Spacer(modifier = Modifier.height(4.dp))
+
+        TextButton(
+            onClick = onDismiss,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(
+                text = "Not now",
+                style = MaterialTheme.typography.labelLarge
+            )
+        }
     }
 }
 

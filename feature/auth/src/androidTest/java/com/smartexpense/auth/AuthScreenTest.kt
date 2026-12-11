@@ -58,7 +58,7 @@ class AuthScreenTest {
         setAuthScreen()
 
         composeRule.onNodeWithText("Spendora").assertIsDisplayed()
-        composeRule.onNodeWithText("Sign in to manage your expenses").assertIsDisplayed()
+        composeRule.onNodeWithText("Sign in to back up your expenses").assertIsDisplayed()
     }
 
     @Test
@@ -77,6 +77,16 @@ class AuthScreenTest {
             .assertIsDisplayed()
     }
 
+    @Test
+    fun startSignUpOpensOnTheSignUpTab() {
+        setAuthScreen(startSignUp = true)
+
+        composeRule
+            .onNodeWithText("Create an account to back up your data")
+            .assertIsDisplayed()
+        field("Re-enter your password").assertIsDisplayed()
+    }
+
     // --- mode toggle ---
 
     @Test
@@ -89,7 +99,7 @@ class AuthScreenTest {
 
         submitButton().assertIsDisplayed()
         composeRule
-            .onNodeWithText("Create your account and start tracking")
+            .onNodeWithText("Create an account to back up your data")
             .assertIsDisplayed()
     }
 
@@ -293,13 +303,15 @@ class AuthScreenTest {
 
     private fun setAuthScreen(
         onNavigateToHome: () -> Unit = {},
-        onNavigateToEmailConfirmation: () -> Unit = {}
+        onNavigateToEmailConfirmation: () -> Unit = {},
+        startSignUp: Boolean = false
     ) {
         composeRule.setContent {
             AuthScreen(
                 viewModel = viewModel,
                 onNavigateToHome = onNavigateToHome,
-                onNavigateToEmailConfirmation = onNavigateToEmailConfirmation
+                onNavigateToEmailConfirmation = onNavigateToEmailConfirmation,
+                startSignUp = startSignUp
             )
         }
     }

@@ -7,7 +7,12 @@ sealed interface AuthIntent {
 
     data object SignIn : AuthIntent
     data object SignUp : AuthIntent
+    data object ContinueOffline : AuthIntent
+    data object ChooseKeepLocalData : AuthIntent
+    data object ChooseUseCloudData : AuthIntent
+    data object CancelLocalDataChoice : AuthIntent
     data object ToggleAuthMode : AuthIntent
+    data class SetAuthMode(val isSignUp: Boolean) : AuthIntent
     data object TogglePasswordVisibility : AuthIntent
     data object ClearMessage : AuthIntent
 }

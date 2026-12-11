@@ -35,7 +35,9 @@ data object ProfileAboutRoute : Route
 data object ReportsRoute : Route
 
 @Serializable
-data object AuthRoute : Route
+data class AuthRoute(
+    val startSignUp: Boolean = false
+) : Route
 
 @Serializable
 data object EmailConfirmationRoute : Route

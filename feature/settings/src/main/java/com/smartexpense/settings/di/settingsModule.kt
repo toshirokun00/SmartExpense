@@ -10,7 +10,9 @@ val settingsModule = module {
     viewModel {
         SettingsViewModel(
             settingsUseCase = get(),
-            authUseCase = get()
+            authUseCase = get(),
+            scheduleSyncUseCase = get(),
+            syncEnqueuer = get()
         )
     }
 }

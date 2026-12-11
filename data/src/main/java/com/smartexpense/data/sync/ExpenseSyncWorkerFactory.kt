@@ -7,13 +7,15 @@ import androidx.work.WorkerParameters
 import com.smartexpense.database.dao.BillDao
 import com.smartexpense.domain.repository.AuthRepository
 import com.smartexpense.domain.repository.ExpenseRepository
+import com.smartexpense.domain.repository.SettingsRepository
 import com.smartexpense.domain.usecase.ProcessRecurringExpensesUseCase
 
 class ExpenseSyncWorkerFactory(
     private val expenseRepository: ExpenseRepository,
     private val processRecurringExpensesUseCase: ProcessRecurringExpensesUseCase,
     private val billDao: BillDao,
-    private val authRepository: AuthRepository
+    private val authRepository: AuthRepository,
+    private val settingsRepository: SettingsRepository
 ) : WorkerFactory() {
 
     override fun createWorker(
@@ -26,7 +28,8 @@ class ExpenseSyncWorkerFactory(
                 ExpenseSyncWorker(
                     appContext = appContext,
                     workerParams = workerParameters,
-                    expenseRepository = expenseRepository
+                    expenseRepository = expenseRepository,
+                    settingsRepository = settingsRepository
                 )
 
             RecurringExpenseWorker::class.java.name ->

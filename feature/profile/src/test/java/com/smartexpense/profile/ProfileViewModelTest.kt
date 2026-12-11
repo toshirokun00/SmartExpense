@@ -64,6 +64,7 @@ class ProfileViewModelTest {
         coEvery { profileUseCase.saveProfile(any(), any()) } returns null
         coEvery { authUseCase.signOut() } returns Unit
         coEvery { authUseCase.getCurrentUserId() } returns "user-1"
+        coEvery { authUseCase.isSignedIn() } returns true
         every { settingsUseCase.getSettings() } returns flowOf(AppSettings())
         coEvery { settingsUseCase.setEmailVisible(any()) } returns Unit
         coEvery { settingsUseCase.setSpendoraId(any()) } returns Unit
@@ -94,6 +95,22 @@ class ProfileViewModelTest {
             assertEquals("https://example.com/avatar.jpg", state.avatarUri)
             assertFalse(state.isLoading)
             assertNull(state.error)
+        }
+
+    @Test
+    fun `offline profile stays local and skips remote calls`() =
+        runTest(testDispatcher) {
+            coEvery { authUseCase.isSignedIn() } returns false
+
+            val viewModel = createViewModel()
+
+            advanceUntilIdle()
+
+            val state = viewModel.uiState.value
+            assertFalse(state.isSignedIn)
+            assertFalse(state.isLoading)
+            coVerify(exactly = 0) { profileUseCase.hydrateLocalFromRemote() }
+            coVerify(exactly = 0) { profileUseCase.ensureSpendoraId() }
         }
 
     @Test

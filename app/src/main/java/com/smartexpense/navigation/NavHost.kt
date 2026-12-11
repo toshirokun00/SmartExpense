@@ -379,12 +379,14 @@ fun AppNavHost() {
                     )
                 }
 
-                composable<AuthRoute> {
+                composable<AuthRoute> { backStackEntry ->
+                    val route = backStackEntry.toRoute<AuthRoute>()
                     AuthScreen(
                         logoRes = R.mipmap.app_logo,
+                        startSignUp = route.startSignUp,
                         onNavigateToHome = {
                             navController.navigate(DashboardRoute) {
-                                popUpTo<AuthRoute> {
+                                popUpTo(navController.graph.id) {
                                     inclusive = true
                                 }
                                 launchSingleTop = true
@@ -392,7 +394,7 @@ fun AppNavHost() {
                         },
                         onNavigateToEmailConfirmation = {
                             navController.navigate(EmailConfirmationRoute) {
-                                popUpTo<AuthRoute> {
+                                popUpTo(navController.graph.id) {
                                     inclusive = true
                                 }
                                 launchSingleTop = true
@@ -404,7 +406,7 @@ fun AppNavHost() {
                 composable<EmailConfirmationRoute> {
                     EmailConfirmationScreen(
                         onBackToSignIn = {
-                            navController.navigate(AuthRoute) {
+                            navController.navigate(AuthRoute()) {
                                 popUpTo<EmailConfirmationRoute> {
                                     inclusive = true
                                 }

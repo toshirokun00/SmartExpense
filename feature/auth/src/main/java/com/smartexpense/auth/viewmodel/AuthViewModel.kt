@@ -62,6 +62,16 @@ class AuthViewModel(
                 }
             }
 
+            is AuthIntent.SetAuthMode -> {
+                _uiState.update {
+                    it.copy(
+                        isSignUp = intent.isSignUp,
+                        errorMessage = null,
+                        successMessage = null
+                    )
+                }
+            }
+
             AuthIntent.TogglePasswordVisibility -> {
                 _uiState.update {
                     it.copy(isPasswordVisible = !it.isPasswordVisible)
@@ -74,6 +84,30 @@ class AuthViewModel(
 
             AuthIntent.SignIn -> signIn()
             AuthIntent.SignUp -> signUp()
+            AuthIntent.ContinueOffline -> continueOffline()
+            AuthIntent.ChooseKeepLocalData -> signIn(keepLocalData = true)
+            AuthIntent.ChooseUseCloudData -> signIn(keepLocalData = false)
+            AuthIntent.CancelLocalDataChoice -> {
+                _uiState.update { it.copy(showLocalDataChoice = false) }
+            }
+        }
+    }
+
+    private fun continueOffline() {
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    isLoading = true,
+                    errorMessage = null,
+                    successMessage = null
+                )
+            }
+            try {
+                authUseCase.continueOffline()
+                _effect.emit(AuthEffect.NavigateToHome)
+            } finally {
+                _uiState.update { it.copy(isLoading = false) }
+            }
         }
     }
 
@@ -153,7 +187,7 @@ class AuthViewModel(
         ).any { it in raw }
     }
 
-    private fun signIn() {
+    private fun signIn(keepLocalData: Boolean? = null) {
         val state = _uiState.value
 
         if (state.isLoading) return
@@ -164,14 +198,29 @@ class AuthViewModel(
         }
 
         viewModelScope.launch {
+            // Offline data must never be discarded or merged into an existing
+            // account without the user choosing. Ask once before signing in.
+            if (keepLocalData == null && authUseCase.requiresLocalDataDecision()) {
+                _uiState.update {
+                    it.copy(showLocalDataChoice = true, errorMessage = null)
+                }
+                return@launch
+            }
+
             _uiState.update {
-                it.copy(isLoading = true, errorMessage = null, successMessage = null)
+                it.copy(
+                    isLoading = true,
+                    errorMessage = null,
+                    successMessage = null,
+                    showLocalDataChoice = false
+                )
             }
 
             try {
                 authUseCase.signIn(
                     email = state.email,
-                    password = state.password
+                    password = state.password,
+                    keepLocalData = keepLocalData ?: true
                 )
 
                 scheduleSyncUseCase()

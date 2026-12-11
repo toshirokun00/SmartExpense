@@ -42,11 +42,7 @@ class BillRepositoryImpl(
 ) : BillRepository {
 
     override fun getBills(): Flow<List<Bill>> = flow {
-        val userId = authRepository.getCurrentUserId()
-        if (userId == null) {
-            emit(emptyList())
-            return@flow
-        }
+        val userId = authRepository.getDataOwnerId()
         billDao.getBillsForUser(userId).collect { entities ->
             emit(entities.map { it.toDomain() })
         }
@@ -57,25 +53,20 @@ class BillRepositoryImpl(
             .map { entities -> entities.map { it.toDomain() } }
 
     override fun getPaymentHistory(): Flow<List<BillPayment>> = flow {
-        val userId = authRepository.getCurrentUserId()
-        if (userId == null) {
-            emit(emptyList())
-            return@flow
-        }
+        val userId = authRepository.getDataOwnerId()
         billPaymentDao.getPaymentsForUser(userId).collect { entities ->
             emit(entities.map { it.toDomain() })
         }
     }
 
     override suspend fun getBill(id: Long): Bill? {
-        val userId = authRepository.getCurrentUserId() ?: return null
+        val userId = authRepository.getDataOwnerId()
         val entity = billDao.getBillById(id) ?: return null
         return if (entity.userId == userId) entity.toDomain() else null
     }
 
     override suspend fun addBill(bill: Bill): Long {
-        val userId = authRepository.getCurrentUserId()
-            ?: throw IllegalStateException("Sign in to add bills")
+        val userId = authRepository.getDataOwnerId()
         val id = billDao.insertBill(
             bill.withRepeatAnchor(existing = null)
                 .toEntity(userId)
@@ -86,8 +77,7 @@ class BillRepositoryImpl(
     }
 
     override suspend fun updateBill(bill: Bill) {
-        val userId = authRepository.getCurrentUserId()
-            ?: throw IllegalStateException("Sign in to update bills")
+        val userId = authRepository.getDataOwnerId()
         val existing = billDao.getBillById(bill.id)
             ?: throw IllegalArgumentException("Bill not found")
         if (existing.userId != userId) throw IllegalArgumentException("Bill not found")
@@ -104,7 +94,7 @@ class BillRepositoryImpl(
     }
 
     override suspend fun deleteBill(id: Long) {
-        val userId = authRepository.getCurrentUserId() ?: return
+        val userId = authRepository.getDataOwnerId()
         val existing = billDao.getBillById(id) ?: return
         if (existing.userId != userId) return
 
@@ -121,7 +111,7 @@ class BillRepositoryImpl(
         paidAtMillis: Long,
         paymentMethod: PaymentMethod
     ) {
-        val userId = authRepository.getCurrentUserId() ?: return
+        val userId = authRepository.getDataOwnerId()
         val existing = billDao.getBillById(id) ?: return
         if (existing.userId != userId) return
 
@@ -176,7 +166,7 @@ class BillRepositoryImpl(
     }
 
     override suspend fun skipBill(id: Long) {
-        val userId = authRepository.getCurrentUserId() ?: return
+        val userId = authRepository.getDataOwnerId()
         val existing = billDao.getBillById(id) ?: return
         if (existing.userId != userId) return
 

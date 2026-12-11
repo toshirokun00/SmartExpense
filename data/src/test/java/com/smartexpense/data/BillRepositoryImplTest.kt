@@ -99,12 +99,20 @@ class BillRepositoryImplTest {
     }
 
     @Test
-    fun getBillsEmitsEmptyWhenSignedOut() = runTest {
-        coEvery { authRepository.getCurrentUserId() } returns null
+    fun getBillsUsesOfflineOwnerWhenSignedOut() = runTest {
+        coEvery {
+            authRepository.getDataOwnerId()
+        } returns AuthRepository.OFFLINE_OWNER_ID
+        coEvery {
+            billDao.getBillsForUser(AuthRepository.OFFLINE_OWNER_ID)
+        } returns flowOf(emptyList())
 
         val bills = repository.getBills().first()
 
         assertTrue(bills.isEmpty())
+        coVerify(exactly = 1) {
+            billDao.getBillsForUser(AuthRepository.OFFLINE_OWNER_ID)
+        }
     }
 
     @Test
@@ -114,7 +122,7 @@ class BillRepositoryImplTest {
             dueDate = millis(2026, 1, 15),
             frequency = BillFrequency.MONTHLY
         )
-        coEvery { authRepository.getCurrentUserId() } returns "user-1"
+        coEvery { authRepository.getDataOwnerId() } returns "user-1"
         coEvery { billDao.getBillById(1L) } returns entity
 
         val paidAt = millis(2026, 1, 15)
@@ -149,7 +157,7 @@ class BillRepositoryImplTest {
             amountType = BillAmountType.VARIABLE,
             amount = 1000.0
         )
-        coEvery { authRepository.getCurrentUserId() } returns "user-1"
+        coEvery { authRepository.getDataOwnerId() } returns "user-1"
         coEvery { billDao.getBillById(2L) } returns entity
         coEvery { billPaymentDao.getRecentPaymentsForBill(2L, 6) } returns listOf(
             BillPaymentEntity(
@@ -193,7 +201,7 @@ class BillRepositoryImplTest {
             frequency = BillFrequency.NONE,
             amount = 500.0
         )
-        coEvery { authRepository.getCurrentUserId() } returns "user-1"
+        coEvery { authRepository.getDataOwnerId() } returns "user-1"
         coEvery { billDao.getBillById(3L) } returns entity
 
         val paidAt = millis(2026, 1, 18)
@@ -218,7 +226,7 @@ class BillRepositoryImplTest {
             dueDate = millis(2026, 3, 10),
             frequency = BillFrequency.MONTHLY
         )
-        coEvery { authRepository.getCurrentUserId() } returns "user-1"
+        coEvery { authRepository.getDataOwnerId() } returns "user-1"
         coEvery { billDao.getBillById(4L) } returns entity
 
         repository.skipBill(4L)
@@ -240,7 +248,7 @@ class BillRepositoryImplTest {
             dueDate = millis(2026, 3, 10),
             frequency = BillFrequency.NONE
         )
-        coEvery { authRepository.getCurrentUserId() } returns "user-1"
+        coEvery { authRepository.getDataOwnerId() } returns "user-1"
         coEvery { billDao.getBillById(5L) } returns entity
 
         repository.skipBill(5L)
@@ -251,26 +259,31 @@ class BillRepositoryImplTest {
     }
 
     @Test
-    fun addBillRequiresSignedInUser() = runTest {
-        coEvery { authRepository.getCurrentUserId() } returns null
+    fun addBillUsesOfflineOwnerWhenSignedOut() = runTest {
+        coEvery {
+            authRepository.getDataOwnerId()
+        } returns AuthRepository.OFFLINE_OWNER_ID
+        coEvery { billDao.insertBill(any()) } returns 1L
 
-        try {
-            repository.addBill(
-                com.smartexpense.domain.model.Bill(
-                    name = "Rent",
-                    amount = 1000.0,
-                    dueDateMillis = millis(2026, 1, 1)
-                )
+        val id = repository.addBill(
+            com.smartexpense.domain.model.Bill(
+                name = "Rent",
+                amount = 1000.0,
+                dueDateMillis = millis(2026, 1, 1)
             )
-            fail("Expected IllegalStateException")
-        } catch (expected: IllegalStateException) {
-            assertEquals("Sign in to add bills", expected.message)
+        )
+
+        assertEquals(1L, id)
+        coVerify {
+            billDao.insertBill(
+                match { it.userId == AuthRepository.OFFLINE_OWNER_ID }
+            )
         }
     }
 
     @Test
     fun addBillAnchorsRecurringBillToItsDueDateDay() = runTest {
-        coEvery { authRepository.getCurrentUserId() } returns "user-1"
+        coEvery { authRepository.getDataOwnerId() } returns "user-1"
         coEvery { billDao.insertBill(any()) } returns 1L
 
         repository.addBill(
@@ -294,7 +307,7 @@ class BillRepositoryImplTest {
             dueDate = millis(2026, 1, 30),
             frequency = BillFrequency.MONTHLY
         ).copy(repeatDayOfMonth = 30)
-        coEvery { authRepository.getCurrentUserId() } returns "user-1"
+        coEvery { authRepository.getDataOwnerId() } returns "user-1"
         coEvery { billDao.getBillById(1L) } returns entity
 
         repository.updateBill(
@@ -319,7 +332,7 @@ class BillRepositoryImplTest {
             dueDate = millis(2026, 3, 30),
             frequency = BillFrequency.MONTHLY
         ).copy(repeatDayOfMonth = 30)
-        coEvery { authRepository.getCurrentUserId() } returns "user-1"
+        coEvery { authRepository.getDataOwnerId() } returns "user-1"
         coEvery { billDao.getBillById(1L) } returns entity
 
         repository.updateBill(
@@ -344,7 +357,7 @@ class BillRepositoryImplTest {
             dueDate = millis(2026, 5, 1),
             frequency = BillFrequency.MONTHLY
         )
-        coEvery { authRepository.getCurrentUserId() } returns "user-1"
+        coEvery { authRepository.getDataOwnerId() } returns "user-1"
         coEvery { billDao.getBillById(8L) } returns entity
 
         repository.deleteBill(8L)
@@ -359,7 +372,7 @@ class BillRepositoryImplTest {
 
     @Test
     fun getBillsMapsFrequencyAmountTypeAndNewFields() = runTest {
-        coEvery { authRepository.getCurrentUserId() } returns "user-1"
+        coEvery { authRepository.getDataOwnerId() } returns "user-1"
         coEvery { billDao.getBillsForUser("user-1") } returns flowOf(
             listOf(
                 BillEntity(
@@ -401,19 +414,27 @@ class BillRepositoryImplTest {
     }
 
     @Test
-    fun getPaymentHistoryEmitsEmptyWhenSignedOut() = runTest {
-        coEvery { authRepository.getCurrentUserId() } returns null
+    fun getPaymentHistoryUsesOfflineOwnerWhenSignedOut() = runTest {
+        coEvery {
+            authRepository.getDataOwnerId()
+        } returns AuthRepository.OFFLINE_OWNER_ID
+        coEvery {
+            billPaymentDao.getPaymentsForUser(AuthRepository.OFFLINE_OWNER_ID)
+        } returns flowOf(emptyList())
 
         val payments = repository.getPaymentHistory().first()
 
         assertTrue(payments.isEmpty())
+        coVerify(exactly = 1) {
+            billPaymentDao.getPaymentsForUser(AuthRepository.OFFLINE_OWNER_ID)
+        }
     }
 
     @Test
     fun getPaymentHistoryMapsEveryPaymentForTheUser() = runTest {
         val firstPaidAt = millis(2026, 2, 10)
         val secondPaidAt = millis(2026, 1, 10)
-        coEvery { authRepository.getCurrentUserId() } returns "user-1"
+        coEvery { authRepository.getDataOwnerId() } returns "user-1"
         coEvery { billPaymentDao.getPaymentsForUser("user-1") } returns flowOf(
             listOf(
                 BillPaymentEntity(

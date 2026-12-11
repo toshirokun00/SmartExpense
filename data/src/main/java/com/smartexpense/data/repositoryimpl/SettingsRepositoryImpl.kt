@@ -12,13 +12,26 @@ class SettingsRepositoryImpl(
     private val dataStore: SettingsDataStore
 ) : SettingsRepository {
     override fun getSettings(): Flow<AppSettings> {
+        val privacy = combine(
+            dataStore.emailVisible,
+            dataStore.spendoraId,
+            dataStore.cloudBackupEnabled,
+            dataStore.offlineModeEnabled
+        ) { emailVisible, spendoraId, cloudBackupEnabled, offlineModeEnabled ->
+            PrivacySettings(
+                emailVisible = emailVisible,
+                spendoraId = spendoraId,
+                cloudBackupEnabled = cloudBackupEnabled,
+                offlineModeEnabled = offlineModeEnabled
+            )
+        }
+
         return combine(
             dataStore.theme,
             dataStore.notificationsEnabled,
             dataStore.budgetAlertThresholds,
-            dataStore.emailVisible,
-            dataStore.spendoraId
-        ) { theme, notificationsEnabled, thresholds, emailVisible, spendoraId ->
+            privacy
+        ) { theme, notificationsEnabled, thresholds, privacySettings ->
 
             AppSettings(
                 theme = when (theme) {
@@ -30,8 +43,10 @@ class SettingsRepositoryImpl(
                 budgetAlertThresholds = thresholds
                     ?.let { BudgetAlertThresholds.normalize(it) }
                     ?: BudgetAlertThresholds.DEFAULT,
-                isEmailVisible = emailVisible,
-                spendoraId = spendoraId
+                isEmailVisible = privacySettings.emailVisible,
+                spendoraId = privacySettings.spendoraId,
+                offlineModeEnabled = privacySettings.offlineModeEnabled,
+                cloudBackupEnabled = privacySettings.cloudBackupEnabled
             )
         }
     }
@@ -57,4 +72,19 @@ class SettingsRepositoryImpl(
     override suspend fun setSpendoraId(spendoraId: String) {
         dataStore.setSpendoraId(spendoraId)
     }
+
+    override suspend fun setOfflineModeEnabled(enabled: Boolean) {
+        dataStore.setOfflineModeEnabled(enabled)
+    }
+
+    override suspend fun setCloudBackupEnabled(enabled: Boolean) {
+        dataStore.setCloudBackupEnabled(enabled)
+    }
+
+    private data class PrivacySettings(
+        val emailVisible: Boolean,
+        val spendoraId: String,
+        val cloudBackupEnabled: Boolean,
+        val offlineModeEnabled: Boolean
+    )
 }

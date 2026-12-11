@@ -8,8 +8,10 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.smartexpense.core.common.SettingsDataStore.Keys.BUDGET_ALERT_THRESHOLDS
 import com.smartexpense.core.common.SettingsDataStore.Keys.BUDGET_ALERT_THRESHOLDS_CONFIGURED
+import com.smartexpense.core.common.SettingsDataStore.Keys.CLOUD_BACKUP_ENABLED
 import com.smartexpense.core.common.SettingsDataStore.Keys.EMAIL_VISIBLE
 import com.smartexpense.core.common.SettingsDataStore.Keys.NOTIFICATIONS_ENABLED
+import com.smartexpense.core.common.SettingsDataStore.Keys.OFFLINE_MODE_ENABLED
 import com.smartexpense.core.common.SettingsDataStore.Keys.SPENDORA_ID
 import com.smartexpense.core.common.SettingsDataStore.Keys.THEME
 import kotlinx.coroutines.flow.Flow
@@ -32,6 +34,8 @@ class SettingsDataStore(
             booleanPreferencesKey("budget_alert_thresholds_configured")
         val EMAIL_VISIBLE = booleanPreferencesKey("email_visible")
         val SPENDORA_ID = stringPreferencesKey("spendora_id")
+        val OFFLINE_MODE_ENABLED = booleanPreferencesKey("offline_mode_enabled")
+        val CLOUD_BACKUP_ENABLED = booleanPreferencesKey("cloud_backup_enabled")
     }
 
         val theme: Flow<String> =
@@ -54,6 +58,21 @@ class SettingsDataStore(
         val spendoraId: Flow<String> =
             context.settingsDataStore.data.map { preferences ->
                 preferences[SPENDORA_ID] ?: ""
+            }
+
+        /**
+         * Whether the user chose to continue without an account. Keeps the
+         * startup flow in the app instead of returning to the auth screen.
+         */
+        val offlineModeEnabled: Flow<Boolean> =
+            context.settingsDataStore.data.map { preferences ->
+                preferences[OFFLINE_MODE_ENABLED] ?: false
+            }
+
+        /** Whether signed-in data is allowed to sync to the cloud. */
+        val cloudBackupEnabled: Flow<Boolean> =
+            context.settingsDataStore.data.map { preferences ->
+                preferences[CLOUD_BACKUP_ENABLED] ?: true
             }
 
         /**
@@ -100,6 +119,18 @@ class SettingsDataStore(
         suspend fun setSpendoraId(spendoraId: String) {
             context.settingsDataStore.edit { preferences ->
                 preferences[SPENDORA_ID] = spendoraId
+            }
+        }
+
+        suspend fun setOfflineModeEnabled(enabled: Boolean) {
+            context.settingsDataStore.edit { preferences ->
+                preferences[OFFLINE_MODE_ENABLED] = enabled
+            }
+        }
+
+        suspend fun setCloudBackupEnabled(enabled: Boolean) {
+            context.settingsDataStore.edit { preferences ->
+                preferences[CLOUD_BACKUP_ENABLED] = enabled
             }
         }
 

@@ -15,4 +15,8 @@ class ExpenseSyncEnqueuerImpl(
     override fun enqueueAfterCurrent() {
         scheduler.enqueueAfterCurrent()
     }
+
+    override fun cancel() {
+        scheduler.cancel()
+    }
 }

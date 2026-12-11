@@ -112,7 +112,13 @@ val domainModule = module {
 
     factory { ScheduleSyncUseCase(syncEnqueuer = get()) }
 
-    factory { UploadReceiptPhotoUseCase(expenseRepository = get()) }
+    factory {
+        UploadReceiptPhotoUseCase(
+            expenseRepository = get(),
+            authRepository = get(),
+            settingsRepository = get()
+        )
+    }
 
     factory { RecurringExpenseUseCase(repository = get()) }
 
@@ -122,7 +128,8 @@ val domainModule = module {
         ProfileUseCase(
             profileRepository = get(),
             authRepository = get(),
-            profileRemoteRepository = get()
+            profileRemoteRepository = get(),
+            settingsRepository = get()
         )
     }
 }

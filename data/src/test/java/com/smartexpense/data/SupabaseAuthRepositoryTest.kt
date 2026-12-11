@@ -127,6 +127,33 @@ class SupabaseAuthRepositoryTest {
     }
 
     @Test
+    fun `getDataOwnerId falls back to the offline owner when signed out`() = runTest {
+        val repository = repository(
+            status = SessionStatus.NotAuthenticated(),
+            storedSession = null,
+            liveSession = null
+        )
+
+        assertEquals(
+            com.smartexpense.domain.repository.AuthRepository.OFFLINE_OWNER_ID,
+            repository.getDataOwnerId()
+        )
+        assertEquals(false, repository.isSignedIn())
+    }
+
+    @Test
+    fun `getDataOwnerId uses the stored user while offline`() = runTest {
+        val repository = repository(
+            status = SessionStatus.RefreshFailure(REFRESH_FAILURE_CAUSE),
+            storedSession = session(storedUser),
+            liveSession = null
+        )
+
+        assertEquals(STORED_USER_ID, repository.getDataOwnerId())
+        assertEquals(true, repository.isSignedIn())
+    }
+
+    @Test
     fun `signOut clears the local session when the network call fails`() = runTest {
         val auth = mockk<Auth>(relaxed = true)
         coEvery { auth.signOut() } throws IllegalStateException("no network")

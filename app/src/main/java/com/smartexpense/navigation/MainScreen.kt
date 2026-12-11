@@ -144,7 +144,15 @@ fun MainScreen(navController: NavHostController) {
                                 navController.navigate(ProfileAboutRoute)
                             },
                             onNavigateToSignIn = {
-                                navController.navigate(AuthRoute) {
+                                navController.navigate(AuthRoute()) {
+                                    popUpTo(navController.graph.id) {
+                                        inclusive = true
+                                    }
+                                    launchSingleTop = true
+                                }
+                            },
+                            onNavigateToSignUp = {
+                                navController.navigate(AuthRoute(startSignUp = true)) {
                                     popUpTo(navController.graph.id) {
                                         inclusive = true
                                     }

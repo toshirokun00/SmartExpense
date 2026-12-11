@@ -38,4 +38,12 @@ class SettingsUseCase(
     suspend fun setSpendoraId(spendoraId: String) {
         repository.setSpendoraId(spendoraId)
     }
+
+    suspend fun setOfflineModeEnabled(enabled: Boolean) {
+        repository.setOfflineModeEnabled(enabled)
+    }
+
+    suspend fun setCloudBackupEnabled(enabled: Boolean) {
+        repository.setCloudBackupEnabled(enabled)
+    }
 }

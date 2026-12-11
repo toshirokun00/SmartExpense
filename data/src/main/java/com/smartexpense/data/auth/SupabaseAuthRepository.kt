@@ -51,6 +51,18 @@ class SupabaseAuthRepository(
     override suspend fun getCurrentUserId(): String? =
         currentUserOrStored()?.id
 
+    override suspend fun isSignedIn(): Boolean =
+        currentUserOrStored() != null
+
+    /**
+     * Local rows need an owner even without an account so bills, paychecks and
+     * recurring schedules keep working offline. Offline rows are never uploaded
+     * because every sync path uses [getCurrentUserId] and returns early when it
+     * is null.
+     */
+    override suspend fun getDataOwnerId(): String =
+        currentUserOrStored()?.id ?: AuthRepository.OFFLINE_OWNER_ID
+
     @OptIn(kotlin.time.ExperimentalTime::class)
     override suspend fun getCurrentUserDetails(): UserDetails? {
         val user = currentUserOrStored() ?: return null

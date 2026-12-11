@@ -45,11 +45,7 @@ class PaycheckRepositoryImpl(
 ) : PaycheckRepository {
 
     override fun getPaychecks(): Flow<List<Paycheck>> = flow {
-        val userId = authRepository.getCurrentUserId()
-        if (userId == null) {
-            emit(emptyList())
-            return@flow
-        }
+        val userId = authRepository.getDataOwnerId()
         combine(
             paycheckDao.getPaychecksForUser(userId),
             paycheckBillDao.getAssignmentsForUser(userId)
@@ -64,18 +60,14 @@ class PaycheckRepositoryImpl(
     }
 
     override fun getPaycheckSchedules(): Flow<List<PaycheckSchedule>> = flow {
-        val userId = authRepository.getCurrentUserId()
-        if (userId == null) {
-            emit(emptyList())
-            return@flow
-        }
+        val userId = authRepository.getDataOwnerId()
         paycheckScheduleDao.getSchedulesForUser(userId)
             .map { schedules -> schedules.map { it.toDomain() } }
             .collect { emit(it) }
     }
 
     override suspend fun getPaycheck(id: Long): Paycheck? {
-        val userId = authRepository.getCurrentUserId() ?: return null
+        val userId = authRepository.getDataOwnerId()
         val entity = paycheckDao.getPaycheckById(id) ?: return null
         if (entity.userId != userId) return null
         val billIds = paycheckBillDao.getAssignmentsForPaycheck(id).map { it.billId }
@@ -83,8 +75,7 @@ class PaycheckRepositoryImpl(
     }
 
     override suspend fun addPaycheck(paycheck: Paycheck): Long {
-        val userId = authRepository.getCurrentUserId()
-            ?: throw IllegalStateException("Sign in to add paychecks")
+        val userId = authRepository.getDataOwnerId()
         val now = clock.millis()
         val entity = PaycheckEntity(
             userId = userId,
@@ -114,8 +105,7 @@ class PaycheckRepositoryImpl(
         schedule: PaycheckSchedule,
         billIds: List<Long>
     ): Long {
-        val userId = authRepository.getCurrentUserId()
-            ?: throw IllegalStateException("Sign in to add paychecks")
+        val userId = authRepository.getDataOwnerId()
         val now = clock.millis()
         val entity = schedule.toEntity(userId).copy(
             clientId = schedule.clientId.ifBlank { UUID.randomUUID().toString() },
@@ -155,7 +145,7 @@ class PaycheckRepositoryImpl(
         scheduleClientId: String,
         fromPayDateMillis: Long
     ) {
-        val userId = authRepository.getCurrentUserId() ?: return
+        val userId = authRepository.getDataOwnerId()
         val schedule = paycheckScheduleDao.getScheduleByClientId(scheduleClientId)
             ?: return
         if (schedule.userId != userId) return
@@ -196,7 +186,7 @@ class PaycheckRepositoryImpl(
     }
 
     override suspend fun ensurePaycheckOccurrences(from: LocalDate, to: LocalDate) {
-        val userId = authRepository.getCurrentUserId() ?: return
+        val userId = authRepository.getDataOwnerId()
         if (from.isAfter(to)) return
 
         // Remove any twin an earlier sync created on a hand-added pay date.
@@ -214,8 +204,7 @@ class PaycheckRepositoryImpl(
     }
 
     override suspend fun updatePaycheck(paycheck: Paycheck) {
-        val userId = authRepository.getCurrentUserId()
-            ?: throw IllegalStateException("Sign in to update paychecks")
+        val userId = authRepository.getDataOwnerId()
         val existing = paycheckDao.getPaycheckById(paycheck.id)
             ?: throw IllegalArgumentException("Paycheck not found")
         if (existing.userId != userId) throw IllegalArgumentException("Paycheck not found")
@@ -278,7 +267,7 @@ class PaycheckRepositoryImpl(
     }
 
     override suspend fun deletePaycheck(id: Long) {
-        val userId = authRepository.getCurrentUserId() ?: return
+        val userId = authRepository.getDataOwnerId()
         val existing = paycheckDao.getPaycheckById(id) ?: return
         if (existing.userId != userId) return
 

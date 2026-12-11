@@ -65,16 +65,19 @@ class RecurringExpenseRepositoryImplTest {
     }
 
     @Test
-    fun `schedules are empty when signed out`() = runTest {
+    fun `schedules use the offline owner when signed out`() = runTest {
         coEvery {
-            authRepository.getCurrentUserId()
-        } returns null
+            authRepository.getDataOwnerId()
+        } returns AuthRepository.OFFLINE_OWNER_ID
+        coEvery {
+            scheduleDao.getSchedulesForUser(AuthRepository.OFFLINE_OWNER_ID)
+        } returns flowOf(emptyList())
 
         val schedules = repository.getSchedules().first()
 
         assertTrue(schedules.isEmpty())
-        verify(exactly = 0) {
-            scheduleDao.getSchedulesForUser(any())
+        coVerify(exactly = 1) {
+            scheduleDao.getSchedulesForUser(AuthRepository.OFFLINE_OWNER_ID)
         }
     }
 
@@ -86,7 +89,7 @@ class RecurringExpenseRepositoryImplTest {
         )
 
         coEvery {
-            authRepository.getCurrentUserId()
+            authRepository.getDataOwnerId()
         } returns userId
 
         every {
@@ -104,7 +107,7 @@ class RecurringExpenseRepositoryImplTest {
     fun `add schedule assigns owner normalises dates and enqueues work`() =
         runTest {
             coEvery {
-                authRepository.getCurrentUserId()
+                authRepository.getDataOwnerId()
             } returns userId
 
             coEvery {
@@ -160,7 +163,7 @@ class RecurringExpenseRepositoryImplTest {
     fun `add schedule is idempotent when the client id already exists`() =
         runTest {
             coEvery {
-                authRepository.getCurrentUserId()
+                authRepository.getDataOwnerId()
             } returns userId
 
             coEvery {
@@ -187,7 +190,7 @@ class RecurringExpenseRepositoryImplTest {
     @Test
     fun `get schedule by id hides another users schedule`() = runTest {
         coEvery {
-            authRepository.getCurrentUserId()
+            authRepository.getDataOwnerId()
         } returns userId
 
         coEvery {
@@ -203,7 +206,7 @@ class RecurringExpenseRepositoryImplTest {
     @Test
     fun `update schedule rejects another users schedule`() = runTest {
         coEvery {
-            authRepository.getCurrentUserId()
+            authRepository.getDataOwnerId()
         } returns userId
 
         coEvery {
@@ -233,7 +236,7 @@ class RecurringExpenseRepositoryImplTest {
     fun `update schedule recalculates next occurrence from the latest generated row`() =
         runTest {
             coEvery {
-                authRepository.getCurrentUserId()
+                authRepository.getDataOwnerId()
             } returns userId
 
             coEvery {
@@ -285,7 +288,7 @@ class RecurringExpenseRepositoryImplTest {
     fun `pause marks the schedule inactive without changing next occurrence`() =
         runTest {
             coEvery {
-                authRepository.getCurrentUserId()
+                authRepository.getDataOwnerId()
             } returns userId
 
             coEvery {
@@ -322,7 +325,7 @@ class RecurringExpenseRepositoryImplTest {
     fun `resume skips occurrences that became due during the pause`() =
         runTest {
             coEvery {
-                authRepository.getCurrentUserId()
+                authRepository.getDataOwnerId()
             } returns userId
 
             coEvery {
@@ -360,7 +363,7 @@ class RecurringExpenseRepositoryImplTest {
     @Test
     fun `delete only removes the signed in users schedule`() = runTest {
         coEvery {
-            authRepository.getCurrentUserId()
+            authRepository.getDataOwnerId()
         } returns userId
 
         val otherUsersSchedule = entity(
@@ -380,19 +383,25 @@ class RecurringExpenseRepositoryImplTest {
     }
 
     @Test
-    fun `processing returns zero when signed out`() = runTest {
+    fun `processing uses the offline owner when signed out`() = runTest {
         coEvery {
-            authRepository.getCurrentUserId()
-        } returns null
+            authRepository.getDataOwnerId()
+        } returns AuthRepository.OFFLINE_OWNER_ID
+        coEvery {
+            scheduleDao.getDueSchedules(
+                AuthRepository.OFFLINE_OWNER_ID,
+                any()
+            )
+        } returns emptyList()
 
         val generated = repository.processDueSchedules()
 
         assertEquals(0, generated)
-        coVerify(exactly = 0) {
-            scheduleDao.getDueSchedules(any(), any())
-        }
-        verify(exactly = 0) {
-            expenseSyncEnqueuer.enqueue()
+        coVerify(exactly = 1) {
+            scheduleDao.getDueSchedules(
+                AuthRepository.OFFLINE_OWNER_ID,
+                any()
+            )
         }
     }
 
@@ -407,7 +416,7 @@ class RecurringExpenseRepositoryImplTest {
             )
 
             coEvery {
-                authRepository.getCurrentUserId()
+                authRepository.getDataOwnerId()
             } returns userId
 
             coEvery {
@@ -453,7 +462,7 @@ class RecurringExpenseRepositoryImplTest {
             )
 
             coEvery {
-                authRepository.getCurrentUserId()
+                authRepository.getDataOwnerId()
             } returns userId
 
             coEvery {
@@ -493,7 +502,7 @@ class RecurringExpenseRepositoryImplTest {
             )
 
             coEvery {
-                authRepository.getCurrentUserId()
+                authRepository.getDataOwnerId()
             } returns userId
 
             coEvery {
